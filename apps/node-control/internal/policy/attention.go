@@ -17,11 +17,14 @@ import (
 // historyScan is how many history rows Attention reads to find the pending change's apply time.
 const historyScan = 20
 
-// Attention reports the change that waits for confirmation (timed), a revert that is stuck (critical), and the tags,
-// groups and users of the live policy that match no headscale node (info, #432).
+// Attention reports the change that waits for confirmation (timed), a revert that is stuck
+// (critical), and the tags, groups and users of the live policy that match no headscale node
+// (info, #432).
 // Only POLICY_ADMIN_USERS see it. An inactive console reports nothing. A store that cannot be read is an
 // error, which the core shows as "unknown".
-func (m *Module) Attention(ctx context.Context, login string) ([]core.AttentionItem, []core.SystemLine, error) {
+func (m *Module) Attention(
+	ctx context.Context, login string,
+) ([]core.AttentionItem, []core.SystemLine, error) {
 	if m.store == nil {
 		return nil, nil, nil
 	}
@@ -46,11 +49,12 @@ func (m *Module) Attention(ctx context.Context, login string) ([]core.AttentionI
 	}
 	unmatched, err := m.unmatchedItems(ctx)
 	if err != nil {
-		// The pending change still shows. With nothing pending, the line says that the check could not look, so an
-		// unmatched item that is missing now has not cleared.
+		// The pending change still shows. With nothing pending, the line says that the check
+		// could not look, so an unmatched item that is missing now has not cleared.
 		slog.Warn("policy attention cannot check the selectors", "cause", errCause(err))
 		if !pending {
-			line.State, line.Summary = "unknown", "Cannot check which nodes the policy selectors match"
+			line.State = "unknown"
+			line.Summary = "Cannot check which nodes the policy selectors match"
 		}
 	}
 	if !pending {
@@ -89,15 +93,15 @@ func (m *Module) Attention(ctx context.Context, login string) ([]core.AttentionI
 // unmatchedMax caps the unmatched-selector items of one answer; the rest are on the policy map.
 const unmatchedMax = 20
 
-// NodeLister is the optional part of the headscale client that lets Attention find the policy selectors that match
-// no node.
+// NodeLister is the optional part of the headscale client that lets Attention find the policy
+// selectors that match no node.
 type NodeLister interface {
 	ListNodes(ctx context.Context) ([]headscale.Node, error)
 }
 
-// unmatchedItems returns one info item for each tag, group or user of the live policy that matches no headscale node
-// (#432, ADR 0005). It returns nothing when the client cannot list nodes and users. The items never carry policy
-// text other than the selector names.
+// unmatchedItems returns one info item for each tag, group or user of the live policy that
+// matches no headscale node (#432, ADR 0005). It returns nothing when the client cannot list
+// nodes and users. The items never carry policy text other than the selector names.
 func (m *Module) unmatchedItems(ctx context.Context) ([]core.AttentionItem, error) {
 	if m.svc == nil {
 		return nil, nil
@@ -133,7 +137,8 @@ func (m *Module) unmatchedItems(ctx context.Context) ([]core.AttentionItem, erro
 		}
 		it := core.AttentionItem{
 			ID: "policy-unmatched-" + n.ID, Source: "policy", Level: core.LevelInfo,
-			ActionLabel: "Open policy map", ActionPath: "/policy/map?select=" + url.QueryEscape(n.ID),
+			ActionLabel: "Open policy map",
+			ActionPath:  "/policy/map?select=" + url.QueryEscape(n.ID),
 		}
 		switch n.Kind {
 		case policymap.KindTag:
@@ -141,17 +146,20 @@ func (m *Module) unmatchedItems(ctx context.Context) ([]core.AttentionItem, erro
 			it.Detail = "The rules that name this tag apply to no node."
 		case policymap.KindGroup:
 			it.Title = fmt.Sprintf("The policy group %s matches no node", n.ID)
-			it.Detail = "No member of this group has a node without a tag. The rules that name this group apply to no node."
+			it.Detail = "No member of this group has a node without a tag. " +
+				"The rules that name this group apply to no node."
 		default:
 			it.Title = fmt.Sprintf("The policy user %s matches no node", n.ID)
-			it.Detail = "This user has no node without a tag. The rules that name this user apply to no node."
+			it.Detail = "This user has no node without a tag. " +
+				"The rules that name this user apply to no node."
 		}
 		out = append(out, it)
 	}
 	return out, nil
 }
 
-// devices converts the headscale nodes for policymap.Unmatched. A tagged node belongs to its tags only.
+// devices converts the headscale nodes for policymap.Unmatched. A tagged node belongs to its
+// tags only.
 func devices(nodes []headscale.Node, users []headscale.User) []policymap.Device {
 	byID := make(map[uint64]headscale.User, len(users))
 	for _, u := range users {

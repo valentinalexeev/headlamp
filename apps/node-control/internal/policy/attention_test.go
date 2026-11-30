@@ -381,7 +381,13 @@ func TestPolicyAttentionUnmatchedSelectors(t *testing.T) {
 
 	t.Run("the items follow a pending change", func(t *testing.T) {
 		m, svc, _ := unmatchedModule(t)
-		applyOK(t, svc, unmatchedPolicy+"\n")
+		_, upd, err := svc.Current(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err = svc.Apply(ctx, "alice", unmatchedPolicy+"\n", upd, "edit"); err != nil {
+			t.Fatal(err)
+		}
 		items, _, err := m.Attention(ctx, "alice@")
 		if err != nil || len(items) != 2 || items[0].Level != core.LevelTimed || items[1].Level != core.LevelInfo {
 			t.Fatalf("%+v %v", items, err)

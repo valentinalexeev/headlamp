@@ -3,14 +3,15 @@ package policymap
 // Device is one headscale node as the selector match sees it.
 type Device struct {
 	Tags []string
-	// Owner holds the forms that a user selector of the node's user can take: "name@", the name and the e-mail.
+	// Owner holds the forms that a user selector of the node's user can take: "name@", the
+	// name and the e-mail.
 	// It is empty for a tagged node, because a user selector never matches a tagged node.
 	Owner []string
 }
 
-// Unmatched returns the tag, group and user nodes of g that match no device, in the order of g. A user counts only
-// when a rule or autoApprovers names it: a user that is only a tag owner or a group member needs no node. A group
-// matches when one of its members matches. #432
+// Unmatched returns the tag, group and user nodes of g that match no device, in the order of
+// g. A user counts only when a rule or autoApprovers names it: a user that is only a tag owner
+// or a group member needs no node. A group matches when one of its members matches. #432
 func Unmatched(g Graph, devices []Device) []Node {
 	tags, owners := map[string]bool{}, map[string]bool{}
 	for _, d := range devices {

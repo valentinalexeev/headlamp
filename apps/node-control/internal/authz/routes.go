@@ -159,6 +159,8 @@ var Routes = map[string]Rule{
 	"GET /policy/state":            need(FeaturePolicy, LevelView),
 	"GET /policy/api/map":          need(FeaturePolicy, LevelView),
 	"POST /policy/preview":         need(FeaturePolicy, LevelView),
+	// The reachability diff of a draft (#431): it reads the draft and changes nothing, as preview.
+	"POST /policy/api/map/preview": need(FeaturePolicy, LevelView),
 	"POST /policy/apply":           reauth(need(FeaturePolicy, LevelAdmin)),
 	"POST /policy/confirm":         need(FeaturePolicy, LevelAdmin),
 	"POST /policy/revert/{id}":     reauth(need(FeaturePolicy, LevelAdmin)),

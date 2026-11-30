@@ -231,7 +231,8 @@ func newTailnetPlan(
 	}
 	all := AllTargets(cfg.Targets, doc)
 	var groups map[string][]string
-	if slices.ContainsFunc(doc.Grants, func(g TailnetGrant) bool { return g.Kind == SubjectGroup }) {
+	isGroup := func(g TailnetGrant) bool { return g.Kind == SubjectGroup }
+	if slices.ContainsFunc(doc.Grants, isGroup) {
 		groups = cfg.OwnerGroups()
 	}
 	for _, in := range ings {

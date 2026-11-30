@@ -179,11 +179,11 @@ func (s *Self) admittedGroups(groups []string) []string {
 
 // refreshGroups stores the groups of a successful re-check. A refresh without an ID token does not
 // know the groups: the stored ones then keep their age and stop counting after GroupGrantAge.
-func (s *Self) refreshGroups(id oidc.Identity, sub string) {
+func (s *Self) refreshGroups(ctx context.Context, id oidc.Identity, sub string) {
 	if s.cfg.GroupGrantAge <= 0 || !id.GroupsKnown {
 		return
 	}
-	if err := s.users.RefreshGroups(sub, s.admittedGroups(id.Groups)); err != nil {
+	if err := s.users.RefreshGroups(ctx, sub, s.admittedGroups(id.Groups)); err != nil {
 		slog.Warn("oidc groups not stored", "error_type", errType(err))
 	}
 }
@@ -514,7 +514,7 @@ func (s *Self) checkNow(ctx context.Context, sub string) error {
 		return ErrNotInGroup
 	}
 	_ = s.users.Checked(sub, true, id.RefreshToken)
-	s.refreshGroups(id, sub)
+	s.refreshGroups(ctx, id, sub)
 	return nil
 }
 
@@ -610,7 +610,7 @@ func (s *Self) Recheck(ctx context.Context) {
 			}
 		default:
 			_ = s.users.Checked(u.Subject, true, id.RefreshToken)
-			s.refreshGroups(id, u.Subject)
+			s.refreshGroups(ctx, id, u.Subject)
 		}
 	}
 }

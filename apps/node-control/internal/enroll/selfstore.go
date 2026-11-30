@@ -248,17 +248,18 @@ func (s *SelfStore) Checked(sub string, ok bool, refresh string) error {
 
 // SetGroups stores the admitted groups of a person at a sign-in (#461) and marks them fresh.
 func (s *SelfStore) SetGroups(sub string, groups []string) error {
-	return s.setGroups("UPDATE oidc_users SET oidc_groups=?, groups_at=? WHERE subject=?", sub, groups)
+	return s.setGroups(context.Background(),
+		"UPDATE oidc_users SET oidc_groups=?, groups_at=? WHERE subject=?", sub, groups)
 }
 
 // RefreshGroups stores the groups of a re-check. It changes nothing for a person who signed out
 // since the last sign-in: only a new sign-in stores groups again.
-func (s *SelfStore) RefreshGroups(sub string, groups []string) error {
-	return s.setGroups(
-		"UPDATE oidc_users SET oidc_groups=?, groups_at=? WHERE subject=? AND groups_at>0", sub, groups)
+func (s *SelfStore) RefreshGroups(ctx context.Context, sub string, groups []string) error {
+	return s.setGroups(ctx, "UPDATE oidc_users SET oidc_groups=?, groups_at=? "+
+		"WHERE subject=? AND groups_at>0", sub, groups)
 }
 
-func (s *SelfStore) setGroups(q, sub string, groups []string) error {
+func (s *SelfStore) setGroups(ctx context.Context, q, sub string, groups []string) error {
 	if groups == nil {
 		groups = []string{}
 	}
@@ -266,13 +267,14 @@ func (s *SelfStore) setGroups(q, sub string, groups []string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(q, string(b), s.now(), sub)
+	_, err = s.db.ExecContext(ctx, q, string(b), s.now(), sub)
 	return err
 }
 
 // ClearGroups drops the stored groups of a person (sign-out, lock): they count no more.
 func (s *SelfStore) ClearGroups(sub string) error {
-	_, err := s.db.Exec("UPDATE oidc_users SET oidc_groups='', groups_at=0 WHERE subject=?", sub)
+	_, err := s.db.ExecContext(context.Background(),
+		"UPDATE oidc_users SET oidc_groups='', groups_at=0 WHERE subject=?", sub)
 	return err
 }
 
@@ -292,8 +294,8 @@ func (s *SelfStore) SetLocked(sub string, locked bool, by, reason string) error 
 		return ErrNotFound
 	}
 	if locked {
-		_, err = tx.Exec("UPDATE oidc_users SET refresh=NULL, oidc_groups='', groups_at=0 "+
-			"WHERE subject=?", sub)
+		_, err = tx.ExecContext(context.Background(),
+			"UPDATE oidc_users SET refresh=NULL, oidc_groups='', groups_at=0 WHERE subject=?", sub)
 		if err != nil {
 			return err
 		}

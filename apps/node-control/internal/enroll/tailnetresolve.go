@@ -77,10 +77,11 @@ func AllTargets(config []TailnetTarget, doc TailnetDoc) []TailnetTarget {
 }
 
 // DeviceTargets is the set of target names a device holds on a bridge: its own grants, the
-// grants of its owner and the grants of the groups of its owner (groups: owner -> groups, #461),
-// limited to targets that exist.
+// grants of its owner and the grants of the groups of its owner (groups: owner -> groups,
+// #461), limited to targets that exist.
 func DeviceTargets(
-	doc TailnetDoc, targets map[string][]string, bridge string, d Device, groups map[string][]string,
+	doc TailnetDoc, targets map[string][]string, bridge string, d Device,
+	groups map[string][]string,
 ) []string {
 	var out []string
 	for _, g := range doc.Grants {

@@ -976,7 +976,7 @@ With `OIDC_GROUP_GRANT_HOURS` set to a value N that is more than 0 (#461), node-
 - At each sign-in on `/me`, node-control stores the values of the groups claim (`OIDC_GROUPS_CLAIM`) with the person. With `OIDC_ALLOWED_GROUPS`, it stores only the allowed values. It stores at most 64 values.
 - Each re-check at the identity provider (`OIDC_RECHECK_MINUTES`) stores the groups again, if the answer has an ID token. An answer without an ID token does not change the stored groups.
 - A grant to `group:<name>` matches a device when the owner of the device (`oidc:<subject>`) has the value `<name>` in the stored groups. A grant subject without the `group:` prefix also matches the bare value.
-- The stored groups stop counting when they are more than N hours old, when the person signs out on `/me`, and when an administrator locks the person. After a sign-out, only a new sign-in stores the groups again. Thus a person who leaves the group loses the access at the next re-check, or N hours after the last sign-in or re-check.
+- The stored groups stop counting when they are older than N hours. They also stop when the person signs out on `/me`, or when an administrator locks the person. After a sign-out, only a new sign-in stores the groups again. Thus a person who leaves the group loses the access at the next re-check, or N hours after the last sign-in or re-check.
 - The bridges get the change at the next sync, at most 5 minutes later.
 
 The bridge page shows each group grant with the number of active devices whose owner is in the group now.

@@ -315,6 +315,9 @@ type fakeHeadscale struct {
 	keys      []map[string]any // pre-auth keys, newest last
 }
 
+// funnelIngressID is the headscale node ID of the demo funnel ingress.
+const funnelIngressID = 10
+
 const basePolicy = `{"acls":[{"action":"accept","src":["*"],"dst":["*:*"]}]}`
 
 // keyCount is the number of pre-auth keys minted so far (tests).
@@ -351,6 +354,10 @@ func newFakeHeadscale(sc scenario) *fakeHeadscale {
 		node(7, "runner-1", true, "100.64.0.31", time.Minute, "tag:task-runner", "tag:browser-session", "tag:funnel", "tag:ns-demo", "tag:ns-lab"),
 		// node-control itself: the Serve page shows its address in the headscale split line.
 		node(9, "node-control", true, "100.64.0.1", time.Minute, "tag:node-control"),
+		// The funnel ingress (the demo dials it in-process): the funnel rules name its tag, so a
+		// node with it keeps the policy selector check (#432) quiet in the clear scenario.
+		node(funnelIngressID, "funnel-ingress-1", true, "100.64.0.25", time.Minute,
+			"tag:funnel-ingress"),
 	}
 	return &fakeHeadscale{nodes: ns, policy: basePolicy, updatedAt: now.Add(-24 * time.Hour), nextKey: 1}
 }

@@ -230,9 +230,14 @@ func newTailnetPlan(
 		}
 	}
 	all := AllTargets(cfg.Targets, doc)
+	var groups map[string][]string
+	isGroup := func(g TailnetGrant) bool { return g.Kind == SubjectGroup }
+	if slices.ContainsFunc(doc.Grants, isGroup) {
+		groups = cfg.OwnerGroups()
+	}
 	for _, in := range ings {
 		if doc.EffectiveMode(in) == TailnetGrants {
-			p.bridges[in.Name] = ResolveGrants(doc, all, in.Name, active)
+			p.bridges[in.Name] = ResolveGrants(doc, all, in.Name, active, groups)
 		}
 	}
 	return p

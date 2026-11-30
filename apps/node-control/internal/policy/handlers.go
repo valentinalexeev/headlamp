@@ -23,8 +23,9 @@ var pageHTML []byte
 //go:embed static/policy.js
 var pageJS []byte
 
-// The Map tab (#429, ADR 0005 section 5): its page, script and sheet, and the vendored Cytoscape.js core, whose
-// version and SHA-256 make check-vendored pins (static/vendor/VENDORED).
+// The Map tab (#429, ADR 0005 section 5): its page, script and sheet, and the vendored
+// Cytoscape.js core, whose version and SHA-256 make check-vendored pins
+// (static/vendor/VENDORED).
 var (
 	//go:embed static/map.html
 	mapHTML []byte
@@ -65,7 +66,8 @@ func (c *console) register(mux *core.Mux, gate func(http.Handler) http.Handler) 
 	get("GET /policy/map", asset("text/html; charset=utf-8", mapHTML))
 	get("GET /policy/static/map.js", asset("text/javascript; charset=utf-8", mapJS))
 	get("GET /policy/static/map.css", asset("text/css; charset=utf-8", mapCSS))
-	get("GET /policy/static/vendor/cytoscape.min.js", asset("text/javascript; charset=utf-8", cytoscapeJS))
+	get("GET /policy/static/vendor/cytoscape.min.js",
+		asset("text/javascript; charset=utf-8", cytoscapeJS))
 	get("GET /policy/state", c.state)
 	get("GET /policy/api/map", c.policyMap)
 	post("POST /policy/preview", c.preview)

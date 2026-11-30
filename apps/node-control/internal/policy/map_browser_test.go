@@ -50,7 +50,7 @@ func browserSite(h *harness) http.Handler {
 		return func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			w.Header().Set("Content-Security-Policy", ui.PageCSP)
-			w.Write([]byte(body))
+			_, _ = w.Write([]byte(body))
 		}
 	}
 	mux := http.NewServeMux()
@@ -60,7 +60,7 @@ func browserSite(h *harness) http.Handler {
 	mux.HandleFunc("GET /_test/control", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", ui.PageCSP)
-		w.Write([]byte(`<!doctype html><html><head><script src="/_test/probe.js"></script></head>` +
+		_, _ = w.Write([]byte(`<!doctype html><html><head><script src="/_test/probe.js"></script></head>` +
 			`<body><p>control</p><script src="/_test/control.js" defer></script></body></html>`))
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -79,7 +79,7 @@ func browserSite(h *harness) http.Handler {
 			w.Header().Del("Content-Length")
 		}
 		w.WriteHeader(rec.Code)
-		w.Write(body)
+		_, _ = w.Write(body)
 	})
 	return mux
 }

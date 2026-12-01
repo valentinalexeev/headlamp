@@ -18,10 +18,13 @@ decide() {
   fi
 }
 
-in_image() {
+# need_image: skips the test without TAILGUARD_IMAGE. Call it in the test itself: a skip inside `run` only ends the
+# subshell of `run`, and the test then fails on its assertions.
+need_image() {
   [ -n "${TAILGUARD_IMAGE:-}" ] || skip "TAILGUARD_IMAGE is not set (make test-tailguard builds it)"
-  docker run --rm --entrypoint sh "$TAILGUARD_IMAGE" -c "$1"
 }
+
+in_image() { docker run --rm --entrypoint sh "$TAILGUARD_IMAGE" -c "$1"; }
 
 @test "decide: the selected exit node is online and tagged, so it is kept" {
   run decide '100.64.0.1 my-exit 1 1 1\n100.64.0.2 my-exit-1 1 0 1\n'
@@ -60,24 +63,28 @@ in_image() {
 }
 
 @test "image: tailscale and tailscaled are the repo pin" {
+  need_image
   run in_image 'tailscale version | head -n1; tailscaled --version | head -n1'
   assert_success
   assert_output "$(printf '%s\n%s' "$pin" "$pin")"
 }
 
 @test "image: the scripts are in /usr/local/bin" {
+  need_image
   run in_image 'for s in route-health.sh track-exit-node.sh verify.sh; do test -r /usr/local/bin/$s || echo missing $s; done'
   assert_success
   assert_output ""
 }
 
 @test "image: the peer agent (#393) is there and stops on a missing TG_PEERS_URL" {
+  need_image
   run in_image 'tailguard-peer-agent; echo "rc=$?"'
   assert_output --partial "TG_PEERS_URL"
   assert_output --partial "rc=64"
 }
 
 @test "image: tailscaled starts and answers on its socket" {
+  need_image
   run in_image 'tailscaled --tun=userspace-networking --state=mem: --socket=/tmp/t.sock >/tmp/log 2>&1 &
     i=0; while [ $i -lt 30 ]; do
       tailscale --socket=/tmp/t.sock status >/tmp/st 2>&1
@@ -89,7 +96,7 @@ in_image() {
 }
 
 @test "image: the tracker starts and stops on a missing TG_LAN_ACCESS" {
-  [ -n "${TAILGUARD_IMAGE:-}" ] || skip "TAILGUARD_IMAGE is not set (make test-tailguard builds it)"
+  need_image
   run docker run --rm -e EXIT_NODE_PREFIX=my-exit --entrypoint sh "$TAILGUARD_IMAGE" /usr/local/bin/track-exit-node.sh
   assert_failure 64
   assert_output --partial "TG_LAN_ACCESS is not set"
@@ -98,7 +105,7 @@ in_image() {
 # The upstream entrypoint exits on an empty TG_WEBUI_PORT; the compose file sets it empty when TG_STATUS_PORT is
 # empty (the default). The headlamp entrypoint unsets it first. The fake upstream entrypoint prints what it gets.
 @test "image: an empty TG_WEBUI_PORT is unset before the upstream entrypoint" {
-  in_image 'true'
+  need_image
   run docker run --rm -e TG_WEBUI_PORT= --entrypoint sh "$TAILGUARD_IMAGE" -c \
     'printf "#!/bin/sh\necho \"port=\${TG_WEBUI_PORT-unset} args=\$*\"\n" > /tailguard/entrypoint.sh &&
      /usr/local/bin/headlamp-entrypoint.sh a b'
@@ -107,7 +114,7 @@ in_image() {
 }
 
 @test "image: a set TG_WEBUI_PORT reaches the upstream entrypoint" {
-  in_image 'true'
+  need_image
   run docker run --rm -e TG_WEBUI_PORT=8088 --entrypoint sh "$TAILGUARD_IMAGE" -c \
     'printf "#!/bin/sh\necho \"port=\${TG_WEBUI_PORT-unset}\"\n" > /tailguard/entrypoint.sh &&
      /usr/local/bin/headlamp-entrypoint.sh'
@@ -116,7 +123,7 @@ in_image() {
 }
 
 @test "image: the entrypoint is the headlamp wrapper" {
-  [ -n "${TAILGUARD_IMAGE:-}" ] || skip "TAILGUARD_IMAGE is not set (make test-tailguard builds it)"
+  need_image
   run docker image inspect -f '{{json .Config.Entrypoint}}' "$TAILGUARD_IMAGE"
   assert_success
   assert_output '["/usr/local/bin/headlamp-entrypoint.sh"]'

@@ -15,7 +15,8 @@ import (
 type WG interface {
 	// PublicKey is the public key of the WireGuard server.
 	PublicKey(ctx context.Context) (string, error)
-	// Handshakes maps the public key of each peer to its latest handshake in Unix seconds (0: never).
+	// Handshakes maps the public key of each peer to its latest handshake in Unix seconds
+	// (0: never).
 	Handshakes(ctx context.Context) (map[string]int64, error)
 	// Set adds or updates one peer.
 	Set(ctx context.Context, p Peer) error
@@ -29,12 +30,16 @@ type wgCmd struct {
 	bin   string
 }
 
-const wgTimeout = 10 * time.Second
+const (
+	wgTimeout  = 10 * time.Second
+	maxErrText = 200 // bytes of wg stderr kept in an error
+	dumpFields = 5   // fields of a peer line of `wg show dump` up to the latest handshake
+)
 
 func (w wgCmd) run(ctx context.Context, stdin string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, wgTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, w.bin, args...)
+	cmd := exec.CommandContext(ctx, w.bin, args...) //nolint:gosec // the wg binary, fixed arguments
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if stdin != "" {
@@ -43,8 +48,8 @@ func (w wgCmd) run(ctx context.Context, stdin string, args ...string) (string, e
 	if err := cmd.Run(); err != nil {
 		// stderr of wg never holds a key; cut it anyway.
 		msg := strings.TrimSpace(errb.String())
-		if len(msg) > 200 {
-			msg = msg[:200]
+		if len(msg) > maxErrText {
+			msg = msg[:maxErrText]
 		}
 		return "", fmt.Errorf("wg %s: %w: %s", args[0], err, msg)
 	}
@@ -59,8 +64,9 @@ func (w wgCmd) PublicKey(ctx context.Context) (string, error) {
 	return strings.TrimSpace(out), nil
 }
 
-// Handshakes reads `wg show <iface> dump`: the first line is the interface, then one tab-separated line per peer:
-// public key, preshared key, endpoint, allowed ips, latest handshake, rx, tx, keepalive.
+// Handshakes reads `wg show <iface> dump`: the first line is the interface, then one
+// tab-separated line per peer: public key, preshared key, endpoint, allowed ips, latest
+// handshake, rx, tx, keepalive.
 func (w wgCmd) Handshakes(ctx context.Context) (map[string]int64, error) {
 	out, err := w.run(ctx, "", "show", w.iface, "dump")
 	if err != nil {
@@ -77,10 +83,10 @@ func parseDump(out string) (map[string]int64, error) {
 	hs := map[string]int64{}
 	for _, l := range lines[1:] {
 		f := strings.Split(l, "\t")
-		if len(f) < 5 {
+		if len(f) < dumpFields {
 			continue
 		}
-		t, _ := strconv.ParseInt(f[4], 10, 64)
+		t, _ := strconv.ParseInt(f[dumpFields-1], 10, 64)
 		hs[f[0]] = t
 	}
 	return hs, nil

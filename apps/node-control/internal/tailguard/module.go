@@ -192,9 +192,9 @@ func (m *Module) Nav() []core.NavItem {
 	}
 	return []core.NavItem{
 		{
-			Label: "WireGuard peers", Path: "/tailguard", Order: navOrder, Group: "operate", Icon: "key",
-			Source: "tailguard",
-			Allow:  authz.NavAllow(authz.P(authz.FeatureEnroll, authz.LevelView)),
+			Label: "WireGuard peers", Path: "/tailguard", Order: navOrder,
+			Group: "operate", Icon: "key", Source: "tailguard",
+			Allow: authz.NavAllow(authz.P(authz.FeatureEnroll, authz.LevelView)),
 		},
 	}
 }

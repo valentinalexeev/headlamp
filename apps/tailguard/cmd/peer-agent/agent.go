@@ -29,13 +29,23 @@ type Peer struct {
 
 func (p Peer) expired(now time.Time) bool { return now.Unix() >= p.Expires }
 
+// Limits for a peer from the network.
+const (
+	keyLen          = 32 // bytes of a WireGuard key
+	maxAllowedIPs   = 8
+	maxAllowedIPLen = 50
+)
+
 // valid checks a peer from the network before it reaches wg(8).
 func (p Peer) valid() bool {
-	if !validKey(p.PublicKey) || !validKey(p.PresharedKey) || len(p.AllowedIPs) == 0 || len(p.AllowedIPs) > 8 {
+	if !validKey(p.PublicKey) || !validKey(p.PresharedKey) {
+		return false
+	}
+	if len(p.AllowedIPs) == 0 || len(p.AllowedIPs) > maxAllowedIPs {
 		return false
 	}
 	for _, a := range p.AllowedIPs {
-		if a == "" || len(a) > 50 || strings.ContainsAny(a, " \t\n,") {
+		if a == "" || len(a) > maxAllowedIPLen || strings.ContainsAny(a, " \t\n,") {
 			return false
 		}
 	}
@@ -44,11 +54,11 @@ func (p Peer) valid() bool {
 
 func validKey(s string) bool {
 	b, err := base64.StdEncoding.DecodeString(s)
-	return err == nil && len(b) == 32
+	return err == nil && len(b) == keyLen
 }
 
-// state is what the agent keeps on disk: the managed peers with their expiry, so that it can restore them after a
-// restart and remove expired peers while node-control is not reachable.
+// state is what the agent keeps on disk: the managed peers with their expiry, so that it can
+// restore them after a restart and remove expired peers while node-control is not reachable.
 type state struct {
 	Peers []Peer `json:"peers"`
 }
@@ -76,8 +86,9 @@ type Config struct {
 	Version   string
 }
 
-// Agent pulls the peer set of this node from node-control and applies it to the WireGuard interface. It manages
-// only the peers it added: peers written by hand in wg0.conf are never changed.
+// Agent pulls the peer set of this node from node-control and applies it to the WireGuard
+// interface. It manages only the peers it added: peers written by hand in wg0.conf are never
+// changed.
 type Agent struct {
 	cfg    Config
 	wg     WG
@@ -86,16 +97,22 @@ type Agent struct {
 	log    *slog.Logger
 	now    func() time.Time
 
-	mu      sync.Mutex
-	st      state
-	applied map[string]string // public key -> what was set (keys and addresses), since this process started
+	mu sync.Mutex
+	st state
+	// public key -> what was set (keys and addresses), since this process started
+	applied map[string]string
 }
 
-// NewAgent loads the state file. A missing file is an empty state; an unreadable one is an error, because the
-// agent must not forget peers it has to remove.
-func NewAgent(cfg Config, wg WG, hc *http.Client, status func(context.Context) Status, log *slog.Logger) (*Agent, error) {
-	a := &Agent{cfg: cfg, wg: wg, hc: hc, status: status, log: log, now: time.Now, applied: map[string]string{}}
-	b, err := os.ReadFile(cfg.StatePath)
+// NewAgent loads the state file. A missing file is an empty state; an unreadable one is an error,
+// because the agent must not forget peers it has to remove.
+func NewAgent(
+	cfg Config, wg WG, hc *http.Client, status func(context.Context) Status, log *slog.Logger,
+) (*Agent, error) {
+	a := &Agent{
+		cfg: cfg, wg: wg, hc: hc, status: status, log: log, now: time.Now,
+		applied: map[string]string{},
+	}
+	b, err := os.ReadFile(cfg.StatePath) //nolint:gosec // the agent's own state path
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 	case err != nil:
@@ -136,10 +153,10 @@ func (a *Agent) save() error {
 	return os.Rename(tmp.Name(), a.cfg.StatePath)
 }
 
-// apply makes the interface hold exactly the unexpired peers of desired, among the peers the agent manages
-// (old, the managed set before). It keeps going after one failed peer and returns the first error, and the
-// managed set after it: the desired peers, and the old ones that are still on the interface because their removal
-// failed (the next run tries again).
+// apply makes the interface hold exactly the unexpired peers of desired, among the peers the
+// agent manages (old, the managed set before). It keeps going after one failed peer and returns
+// the first error, and the managed set after it: the desired peers, and the old ones that are
+// still on the interface because their removal failed (the next run tries again).
 func (a *Agent) apply(ctx context.Context, old, desired []Peer) ([]Peer, error) {
 	now := a.now()
 	keep := map[string]bool{}
@@ -163,7 +180,8 @@ func (a *Agent) apply(ctx context.Context, old, desired []Peer) ([]Peer, error) 
 			continue
 		}
 		a.applied[p.PublicKey] = sig
-		a.log.Info("peer set", "peer", short(p.PublicKey), "allowed_ips", strings.Join(p.AllowedIPs, ","))
+		a.log.Info("peer set", "peer", short(p.PublicKey),
+			"allowed_ips", strings.Join(p.AllowedIPs, ","))
 	}
 	managed := unexpired(desired, now)
 	for _, p := range old {
@@ -190,8 +208,8 @@ func unexpired(ps []Peer, now time.Time) []Peer {
 	return slices.DeleteFunc(slices.Clone(ps), func(p Peer) bool { return p.expired(now) })
 }
 
-// Restore applies the saved peer set after a start, so that the peers come back after a restart of wg0 before
-// node-control answers.
+// Restore applies the saved peer set after a start, so that the peers come back after a restart
+// of wg0 before node-control answers.
 func (a *Agent) Restore(ctx context.Context) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -221,9 +239,16 @@ func (a *Agent) expireLocked(ctx context.Context, force bool) error {
 // errPending means node-control has not approved this node (or its changed key) yet.
 var errPending = errors.New("node-control has not approved this node")
 
-const maxAnswer = 4 << 20
+const (
+	maxAnswer   = 4 << 20
+	pullTimeout = 30 * time.Second
+	// jitter of the pull interval: a factor in [jitterLow, jitterLow+jitterRange)
+	jitterLow   = -0.2
+	jitterRange = 0.4
+)
 
-// Pull sends the status, gets the peer set and applies it. On any error the peer set stays as it is.
+// Pull sends the status, gets the peer set and applies it. On any error the peer set stays as it
+// is.
 func (a *Agent) Pull(ctx context.Context) error {
 	pub, err := a.wg.PublicKey(ctx)
 	if err != nil {
@@ -237,7 +262,9 @@ func (a *Agent) Pull(ctx context.Context) error {
 	a.mu.Lock()
 	var report []map[string]any
 	for _, p := range a.st.Peers {
-		report = append(report, map[string]any{"public_key": p.PublicKey, "last_handshake": hs[p.PublicKey]})
+		report = append(report, map[string]any{
+			"public_key": p.PublicKey, "last_handshake": hs[p.PublicKey],
+		})
 	}
 	a.mu.Unlock()
 	body, err := json.Marshal(map[string]any{
@@ -247,9 +274,10 @@ func (a *Agent) Pull(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, pullTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.cfg.URL+"/tailguard/v1/pull", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.cfg.URL+"/tailguard/v1/pull",
+		bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -269,8 +297,8 @@ func (a *Agent) Pull(ctx context.Context) error {
 	case http.StatusOK:
 	case http.StatusConflict:
 		_ = dec.Decode(&ans)
-		a.log.Warn("not approved: the peer set stays as it is", "state", ans.State, "key_changed", ans.KeyChanged,
-			"server_public_key", pub)
+		a.log.Warn("not approved: the peer set stays as it is", "state", ans.State,
+			"key_changed", ans.KeyChanged, "server_public_key", pub)
 		return errPending
 	default:
 		return fmt.Errorf("pull: node-control answered %d", resp.StatusCode)
@@ -292,15 +320,16 @@ func (a *Agent) Pull(ctx context.Context) error {
 	return err
 }
 
-// next is the wait before the next pull: the interval with up to 20% jitter either way, and after failures the
-// interval doubled for each one, up to MaxBack.
+// next is the wait before the next pull: the interval with up to 20% jitter either way, and after
+// failures the interval doubled for each one, up to MaxBack.
 func (a *Agent) next(failures int) time.Duration {
 	d := a.cfg.Interval
 	for i := 0; i < failures && d < a.cfg.MaxBack; i++ {
 		d *= 2
 	}
 	d = min(d, max(a.cfg.MaxBack, a.cfg.Interval))
-	j := time.Duration((rand.Float64()*0.4 - 0.2) * float64(d))
+	//nolint:gosec // jitter only, not security relevant
+	j := time.Duration((jitterLow + rand.Float64()*jitterRange) * float64(d))
 	return d + j
 }
 
@@ -337,9 +366,12 @@ func (a *Agent) Run(ctx context.Context) {
 	}
 }
 
+// shortKey is how many characters of a key the log shows.
+const shortKey = 8
+
 func short(k string) string {
-	if len(k) > 8 {
-		return k[:8]
+	if len(k) > shortKey {
+		return k[:shortKey]
 	}
 	return k
 }

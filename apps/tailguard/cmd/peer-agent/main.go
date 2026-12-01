@@ -1,14 +1,17 @@
-// Command tailguard-peer-agent keeps the WireGuard peers of a tailguard node in step with node-control (#393).
+// Command tailguard-peer-agent keeps the WireGuard peers of a tailguard node in step with
+// node-control (#393).
 //
-// It runs as a sidecar in the network namespace of the tailguard container. On a timer (with jitter, and backoff
-// after failures) it posts the server public key and a status report to node-control over the tailnet, gets the
-// peer set of this node, and applies it with `wg set`. node-control never connects to the node. The managed peers
-// and their expiry are kept in a state file, so expired peers are removed also while node-control is not reachable,
-// and the peers come back after a restart.
+// It runs as a sidecar in the network namespace of the tailguard container. On a timer (with
+// jitter, and backoff after failures) it posts the server public key and a status report to
+// node-control over the tailnet, gets the peer set of this node, and applies it with `wg set`.
+// node-control never connects to the node. The managed peers and their expiry are kept in a state
+// file, so expired peers are removed also while node-control is not reachable, and the peers come
+// back after a restart.
 //
 // Environment:
 //
-//	TG_PEERS_URL       base URL of node-control on the tailnet, for example http://node-control (required)
+//	TG_PEERS_URL       base URL of node-control on the tailnet (required),
+//	                   for example http://node-control
 //	TG_PEERS_INTERVAL  time between pulls (default 60s)
 //	TG_PEERS_MAX_BACKOFF  the longest wait after failed pulls (default 10m)
 //	TG_PEERS_EXPIRY_CHECK time between expiry checks (default 30s)
@@ -38,16 +41,26 @@ import (
 // version is set at build time.
 var version = "dev"
 
+const (
+	exitUsage        = 64 // EX_USAGE: the configuration is not valid
+	minInterval      = 5 * time.Second
+	minExpiryCheck   = time.Second
+	tailscaleTimeout = 10 * time.Second
+	probeTimeout     = 10 * time.Second
+)
+
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	cfg, iface, probe, sock, err := configFromEnv(os.Getenv)
 	if err != nil {
 		log.Error("config", "err", err)
-		os.Exit(64)
+		os.Exit(exitUsage)
 	}
 	hc := &http.Client{
-		Transport:     &http.Transport{Proxy: nil},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Transport: &http.Transport{Proxy: nil},
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
 	}
 	status := func(ctx context.Context) Status {
 		return Status{ExitNode: exitNode(ctx, sock), Egress: checkEgress(ctx, probe)}
@@ -59,7 +72,8 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Info("tailguard peer agent", "version", version, "url", cfg.URL, "interface", iface, "interval", cfg.Interval)
+	log.Info("tailguard peer agent", "version", version, "url", cfg.URL, "interface", iface,
+		"interval", cfg.Interval)
 	a.Run(ctx)
 }
 
@@ -79,17 +93,22 @@ func configFromEnv(getenv func(string) string) (cfg Config, iface, probe, sock s
 	}
 	raw := strings.TrimRight(strings.TrimSpace(getenv("TG_PEERS_URL")), "/")
 	u, perr := url.Parse(raw)
-	if raw == "" || perr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
-		return cfg, "", "", "", errors.New("TG_PEERS_URL must be the http(s) base URL of node-control on the tailnet")
+	if raw == "" || perr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.User != nil {
+		return cfg, "", "", "", errors.New(
+			"TG_PEERS_URL must be the http(s) base URL of node-control on the tailnet")
 	}
-	cfg = Config{URL: raw, StatePath: def("TG_PEERS_STATE", "/var/lib/tailguard-peers/peers.json"), Version: version}
-	if cfg.Interval, err = dur("TG_PEERS_INTERVAL", "60s", 5*time.Second); err != nil {
+	cfg = Config{
+		URL: raw, StatePath: def("TG_PEERS_STATE", "/var/lib/tailguard-peers/peers.json"),
+		Version: version,
+	}
+	if cfg.Interval, err = dur("TG_PEERS_INTERVAL", "60s", minInterval); err != nil {
 		return
 	}
 	if cfg.MaxBack, err = dur("TG_PEERS_MAX_BACKOFF", "10m", cfg.Interval); err != nil {
 		return
 	}
-	if cfg.Expiry, err = dur("TG_PEERS_EXPIRY_CHECK", "30s", time.Second); err != nil {
+	if cfg.Expiry, err = dur("TG_PEERS_EXPIRY_CHECK", "30s", minExpiryCheck); err != nil {
 		return
 	}
 	iface = def("TG_PEERS_IFACE", "wg0")
@@ -98,11 +117,12 @@ func configFromEnv(getenv func(string) string) (cfg Config, iface, probe, sock s
 	return cfg, iface, probe, sock, nil
 }
 
-// exitNode is the name of the selected exit node, from `tailscale status --json` ("" when none is selected or
-// tailscale does not answer).
+// exitNode is the name of the selected exit node, from `tailscale status --json` ("" when none is
+// selected or tailscale does not answer).
 func exitNode(ctx context.Context, sock string) string {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, tailscaleTimeout)
 	defer cancel()
+	//nolint:gosec // fixed binary; the socket path comes from the operator's env
 	out, err := exec.CommandContext(ctx, "tailscale", "--socket="+sock, "status", "--json").Output()
 	if err != nil {
 		return ""
@@ -133,14 +153,14 @@ func exitNodeFrom(statusJSON []byte) string {
 	return ""
 }
 
-// checkEgress fetches the probe URL. The agent shares the network namespace of tailguard, so the request leaves
-// through the exit node like the traffic of the peers.
+// checkEgress fetches the probe URL. The agent shares the network namespace of tailguard, so the
+// request leaves through the exit node like the traffic of the peers.
 func checkEgress(ctx context.Context, probe string) Egress {
 	if probe == "off" {
 		return Egress{}
 	}
 	e := Egress{Checked: time.Now().Unix()}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, probe, nil)
 	if err != nil {
@@ -153,7 +173,7 @@ func checkEgress(ctx context.Context, probe string) Egress {
 		return e
 	}
 	resp.Body.Close()
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode >= http.StatusBadRequest {
 		e.Error = fmt.Sprintf("HTTP %d", resp.StatusCode)
 		return e
 	}

@@ -29,6 +29,8 @@ type module struct {
 	expErr  error
 	lastKey time.Time // the last expiry read successfully (zero: none, or the key never expires)
 	refused time.Time // when headscale first refused the key since the last good read (zero: it has not)
+	// exp holds the expiry warnings of nodes and recovery keys (#400); nil when off.
+	exp *expiryConf
 }
 
 // Option configures the module.

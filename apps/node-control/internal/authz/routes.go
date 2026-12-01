@@ -154,11 +154,15 @@ var Routes = map[string]Rule{
 	"POST /sessions/{node}/stop":       need(FeatureTasks, LevelOperate),
 
 	// policy
-	"GET /policy":                  need(FeaturePolicy, LevelView),
-	"GET /policy/static/policy.js": open,
-	"GET /policy/state":            need(FeaturePolicy, LevelView),
-	"GET /policy/api/map":          need(FeaturePolicy, LevelView),
-	"POST /policy/preview":         need(FeaturePolicy, LevelView),
+	"GET /policy":                                need(FeaturePolicy, LevelView),
+	"GET /policy/static/policy.js":               open,
+	"GET /policy/map":                            need(FeaturePolicy, LevelView),
+	"GET /policy/static/map.js":                  open,
+	"GET /policy/static/map.css":                 open,
+	"GET /policy/static/vendor/cytoscape.min.js": open,
+	"GET /policy/state":                          need(FeaturePolicy, LevelView),
+	"GET /policy/api/map":                        need(FeaturePolicy, LevelView),
+	"POST /policy/preview":                       need(FeaturePolicy, LevelView),
 	// The reachability diff of a draft (#431): it reads the draft and changes nothing, as preview.
 	"POST /policy/api/map/preview": need(FeaturePolicy, LevelView),
 	"POST /policy/apply":           reauth(need(FeaturePolicy, LevelAdmin)),

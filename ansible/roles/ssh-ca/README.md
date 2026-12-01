@@ -129,6 +129,6 @@ The certificate has these limits:
 
 ## Tests
 
-- `ansible/roles/ssh-ca/tests/render.sh` applies the role to a temporary directory on the local machine. It checks the files, the signature of host keys, renewal and a second run. `make test-ansible-roles` runs it.
+- `test/scripts/ansible-ssh-ca.bats` applies the role to a temporary directory on the local machine. It checks the files, the signature of host keys, renewal and a second run. `make test-ansible-roles` runs it.
 - `test/scripts/ssh-ca.bats` tests `ssh-cert-sign.sh`. `make test-ssh-ca` runs it.
 - `scripts/test/ssh-ca/e2e-docker.sh` applies the role to a container with a real sshd, and logs in with certificates. `make test-ssh-ca-e2e` runs it.

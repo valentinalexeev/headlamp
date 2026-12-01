@@ -70,7 +70,9 @@ test-ingress-agent:
 	cd apps/ingress-agent && go vet ./... && go test -race -count=1 ./...
 
 # Role checks that run real ansible against the real tree (#144). Every role test script under tests/ runs.
-test-ansible-roles:
+# The role tests with real ansible on this machine: the bats files (ADR 0004), then the role scripts not moved yet.
+test-ansible-roles: bats-init
+	$(BATS) test/scripts/ansible-ingress-agent.bats test/scripts/ansible-ssh-ca.bats
 	@set -e; for t in ansible/roles/*/tests/*.sh; do echo "== $$t"; bash "$$t"; done
 
 # OS matrix (#170): every role in check mode, then a real apply, in a throwaway systemd container for one target image.
@@ -228,7 +230,7 @@ lint:
 	  apps/tailguard/*.sh apps/headscale/*.sh scripts/test/feature-defaults/run.sh scripts/check-enroll-paths.sh scripts/smoke-test.sh \
 	  scripts/fleet-check.sh scripts/check-set-eu.sh scripts/check-vendored.sh \
 	  scripts/check-compat.sh \
-	  scripts/ssh-cert-sign.sh scripts/test/ssh-ca/e2e-docker.sh ansible/roles/ssh-ca/tests/render.sh
+	  scripts/ssh-cert-sign.sh scripts/test/ssh-ca/e2e-docker.sh
 	./scripts/check-set-eu.sh
 	./scripts/check-feature-defaults.sh
 	./scripts/check-enroll-paths.sh

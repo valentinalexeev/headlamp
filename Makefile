@@ -13,7 +13,7 @@ test-check-denylist: bats-init
 	$(BATS) test/scripts/check-denylist.bats
 
 test-exit-node-state: bats-init
-	./scripts/test/exit-node-state/run_tests.sh
+	$(BATS) test/scripts/exit-node-state.bats
 	$(BATS) test/scripts/exit-node-health.bats
 	$(BATS) test/scripts/fleet-check.bats
 
@@ -103,8 +103,8 @@ test-route-approval:
 test-task-runner:
 	cd apps/task-runner && go vet ./... && go test -race -count=1 ./...
 
-test-release:
-	./scripts/test/release/run_tests.sh
+test-release: bats-init
+	$(BATS) test/scripts/release.bats
 
 test-manual-style:
 	./scripts/test/manual-style/run_tests.sh
@@ -221,7 +221,7 @@ release-preflight:
 
 lint:
 	shellcheck -S warning -x scripts/*.sh \
-	  scripts/test/exit-node-state/run_tests.sh scripts/test/runtime-config/run_tests.sh scripts/test/headscale-policy/run.sh scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
+	  scripts/test/runtime-config/run_tests.sh scripts/test/headscale-policy/run.sh scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
 	  scripts/tasks.sh scripts/test/tasks/run.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
 	  scripts/headscale-tag-node.sh scripts/test/headscale-tag-node/run.sh scripts/test/bridge-selection/run.sh \
 	  .githooks/pre-commit .githooks/commit-msg \

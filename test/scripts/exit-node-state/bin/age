@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Fake age: a reversible transform tagged with the recipient. AGE_FAIL_ENCRYPT=1 makes encryption fail.
+# encrypt: age -r RECIPIENT -a   decrypt: age -d -i IDFILE   (stdin -> stdout)
+rot() { tr 'A-Za-z' 'N-ZA-Mn-za-m'; }
+if [ "$1" = -r ]; then
+  [ -z "${AGE_FAIL_ENCRYPT:-}" ] || exit 1
+  echo "ENC $2"; rot
+elif [ "$1" = -d ] && [ "$2" = -i ]; then
+  IFS= read -r hdr
+  [ "$hdr" = "ENC pub-$(tr -d '\n' < "$3")" ] || { echo "age: no identity matched" >&2; exit 1; }
+  rot
+else exit 2; fi

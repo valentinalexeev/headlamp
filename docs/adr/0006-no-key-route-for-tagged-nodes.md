@@ -13,7 +13,10 @@ node-control mints headscale pre-auth keys in three places. All three are for pe
 
 A tagged node is, for example, an exit node, a bridge, a funnel ingress or a serve proxy. It reaches only the machine
 routes of its own tag: `GET /ingress/v1/config`, `POST /ingress/v1/state` (`tag:funnel-ingress`) and
-`POST /serve/v1/cert` (`tag:serve`). None of these mints, returns or forwards a key.
+`POST /serve/v1/cert` (`tag:serve`), and `POST /tailguard/v1/pull` (`tag:tailguard`, #393). None of these mints,
+returns or forwards a pre-auth key, an API key or an admin credential. The tailguard pull returns the WireGuard peers
+of the calling node only: peer public keys and preshared keys. They let a client connect to that one node. They do not
+let a person register a node on the tailnet.
 
 This rule was not written down, and no test checked it. A design that sends a key to a node through node-control
 breaks it. An example is a key rotation through a pull path. Then an attacker who controls a node receives the key

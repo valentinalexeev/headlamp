@@ -27,6 +27,7 @@ test-check-compat: bats-init
 # #195: scripts/fleet-check.sh with a fake curl (no network).
 # #391: the tailguard image (built from this checkout, tailscale at the pin) and its exit-node tracker. Needs docker.
 test-tailguard: bats-init
+	cd apps/tailguard && go vet ./... && go test -count=1 ./...
 	docker build -q --build-arg TSVERSION="$$(cat TAILSCALE_VERSION)" -t headlamp-test/tailguard apps/tailguard >/dev/null
 	TAILGUARD_IMAGE=headlamp-test/tailguard $(BATS) test/scripts/tailguard.bats
 

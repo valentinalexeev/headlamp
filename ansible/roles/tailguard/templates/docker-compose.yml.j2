@@ -69,6 +69,30 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+{% if tailguard_peer_agent_enabled | bool %}
+
+  # Peer agent (#393): pulls the WireGuard peers of this node from node-control and applies them to wg0.
+  peer-agent:
+    image: {{ tailguard_image }}
+    container_name: tailguard-peer-agent
+    network_mode: "service:tailguard"
+    env_file: .env
+    cap_add: [NET_ADMIN]
+    depends_on:
+      tailguard:
+        condition: service_healthy
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/tailguard-peer-agent"]
+    volumes:
+      - ./run:/tmp
+      - ./peers:/var/lib/tailguard-peers
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f tailguard-peer-agent >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+{% endif %}
 
 networks:
   tgnet:

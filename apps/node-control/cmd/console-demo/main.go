@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -234,6 +235,15 @@ func (t *demoTailnet) WhoIs(_ context.Context, remoteAddr string) (string, []str
 	}
 	l, _ := t.login.Load().(string)
 	return l, nil, nil
+}
+
+// WhoIsNode answers like WhoIs, with the node name "demo-<tag name>" for a tagged caller (#393).
+func (t *demoTailnet) WhoIsNode(ctx context.Context, remoteAddr string) (string, []string, error) {
+	_, tags, err := t.WhoIs(ctx, remoteAddr)
+	if err != nil || len(tags) == 0 {
+		return "", tags, err
+	}
+	return "demo-" + strings.TrimPrefix(tags[0], "tag:"), tags, nil
 }
 
 // publicAddr is the address of the public enrolment listener, or "" before it listens.

@@ -93,7 +93,23 @@ tailguard_peers:
 - The role writes the peers to `config/wg0.conf` (mode `0600`). The task that writes the file has no log and no diff.
 - When you change the list, the role starts the containers again.
 
-The list is a variable until node-control manages the peers (#393).
+### Peers from node-control
+
+node-control can manage the peers too (#393). Then each peer has an owner, an expiry and a revoke action. Do these steps:
+
+1. Set `TAILGUARD_DB` on node-control (see `apps/node-control/README.md`, "WireGuard peers of tailguard nodes").
+2. Set `tailguard_peer_agent_enabled: true`.
+3. Set `tailguard_peer_agent_url` to the base URL of node-control on the tailnet, for example `http://node-control`.
+4. Run the role. It adds the `peer-agent` service and the `peers/` directory (`0700`).
+5. Approve the node on the `/tailguard` page of node-control.
+
+| variable | default | purpose |
+|---|---|---|
+| `tailguard_peer_agent_enabled` | `false` | `true` runs the peer agent. |
+| `tailguard_peer_agent_url` | `""` | The base URL of node-control on the tailnet. Required when the agent is on. |
+| `tailguard_peer_agent_interval` | `60s` | The time between pulls. |
+
+The agent does not change the peers of `tailguard_peers`. You can use the two together. The agent needs an image of 0.23.0 or later.
 
 ## What the role does
 

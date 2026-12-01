@@ -26,8 +26,10 @@ All three services use the image `ghcr.io/valentinalexeev/headlamp/tailguard`. C
 - The base is the upstream tailguard image at a pinned digest.
 - tailscale and tailscaled are the version in `TAILSCALE_VERSION` of this repository.
 - `route-health.sh`, `track-exit-node.sh` and `verify.sh` are in `/usr/local/bin`.
+- `tailguard-peer-agent` (#393, from `cmd/peer-agent`) is in `/usr/local/bin`. It runs only when you turn it on (see
+  "Peers from node-control").
 
-`docker-compose.yml` pins a release `X.Y.Z`. Do not use `main` or `latest`. To update, change the three `image:`
+`docker-compose.yml` pins a release `X.Y.Z`. Do not use `main` or `latest`. To update, change all the `image:`
 lines to the new release, then run `docker compose up -d`.
 
 To run the image tests, run `make test-tailguard` (needs docker).
@@ -47,6 +49,8 @@ To run the image tests, run `make test-tailguard` (needs docker).
 | `route-health.sh`        | yes | watchdog: closes WG when the exit node stops forwarding (in the image) |
 | `track-exit-node.sh`     | yes | sidecar: re-selects the exit node when my-exit re-registers (new IP / suffixed name) (in the image) |
 | `run/`                   | no  | tailscaled socket dir, bind-mounted at `/tmp` in tailguard + tracker |
+| `cmd/peer-agent/`, `go.mod` | yes | the peer agent (#393): pulls the WireGuard peers of this node from node-control (in the image) |
+| `peers/`                 | no  | the peer agent state: the managed peers and their expiry (`0600`, has preshared keys) |
 
 ## exit-node-tracker
 
@@ -215,6 +219,48 @@ Two gotchas apply when you run a throwaway client with `--entrypoint sh` (this b
 - Run `resolvconf -u` first. If you do not, `resolvconf -a` of `wg-quick`
   fails with "signature mismatch".
 - The `DNS =` line of the client config triggers that call.
+
+## Peers from node-control
+
+By default, you write the peers in `config/wg0.conf`. node-control can manage the peers instead (#393). Then each
+peer has an owner, an expiry, a revoke action and audit entries. You need no access to the host to add a peer.
+
+The peer agent runs in the network namespace of the `tailguard` container. It does these steps on a timer:
+
+1. It sends the public key of the WireGuard server and a status report to node-control over the tailnet.
+2. It gets the peer set of this node.
+3. It adds, changes and removes the peers on `wg0` with `wg set`.
+
+The agent changes only the peers that it added. It does not change the peers in `wg0.conf`. It keeps its peers and
+their expiry in `peers/peers.json`. Thus it removes an expired peer also when node-control is down, and it adds the
+peers again after a restart. After a failed pull, it waits longer before the next pull, up to
+`TG_PEERS_MAX_BACKOFF`.
+
+To turn the agent on, do these steps:
+
+1. Set `TAILGUARD_DB` on node-control (see `apps/node-control/README.md`, "WireGuard peers of tailguard nodes").
+2. In the tailnet policy, let `tag:tailguard` reach node-control on its admin port.
+3. Add `COMPOSE_PROFILES=peer-agent` to `.env`.
+4. Add `TG_PEERS_URL=http://<node-control-name>` to `.env`.
+5. Run `docker compose up -d`.
+6. On the `/tailguard` page of node-control, compare the key with the output of `docker exec tailguard wg show wg0 public-key`.
+7. Approve the node.
+
+> **CAUTION:** Give node-control a client network that the peers in `wg0.conf` do not use. Use a part of the `wg0`
+> address range, for example `10.99.0.128/25` when `wg0` has `10.99.0.1/24`. The agent adds no routes.
+
+| variable | default | purpose |
+|---|---|---|
+| `TG_PEERS_URL` | (required) | The base URL of node-control on the tailnet. |
+| `TG_PEERS_INTERVAL` | `60s` | The time between pulls. Each wait changes by up to 20%, so that nodes do not pull at the same time. |
+| `TG_PEERS_MAX_BACKOFF` | `10m` | The longest wait after failed pulls. |
+| `TG_PEERS_EXPIRY_CHECK` | `30s` | The time between expiry checks. |
+| `TG_PEERS_STATE` | `/var/lib/tailguard-peers/peers.json` | The state file (`./peers` on the host). |
+| `TG_PEERS_IFACE` | `wg0` | The WireGuard interface. |
+| `TG_PEERS_PROBE` | `https://connectivitycheck.gstatic.com/generate_204` | The URL of the egress check through the exit node. `off` = no check. |
+
+When node-control does not approve the node (a new node, or a changed server key), the agent keeps the peers that it
+has. To remove the peers of a node, revoke them in node-control.
 
 ## Home-router client config
 

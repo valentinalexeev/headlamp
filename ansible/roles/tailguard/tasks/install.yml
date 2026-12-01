@@ -59,6 +59,7 @@
     - "{{ tailguard_dir }}/config"
     - "{{ tailguard_dir }}/state"
     - "{{ tailguard_dir }}/run"
+    - "{{ tailguard_dir }}/peers"
 
 - name: Look for the image
   ansible.builtin.command: docker image inspect --format '{{ "{{" }}.Id{{ "}}" }}' {{ tailguard_image | quote }}

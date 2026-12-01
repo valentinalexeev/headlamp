@@ -161,6 +161,27 @@ func (t *Tsnet) WhoIs(ctx context.Context, remoteAddr string) (string, []string,
 	return login, tags, nil
 }
 
+// WhoIsNode is the node name and tags of the caller (#393). A caller with no node in the answer is
+// an error.
+func (t *Tsnet) WhoIsNode(ctx context.Context, remoteAddr string) (string, []string, error) {
+	lc, err := t.srv.LocalClient()
+	if err != nil {
+		return "", nil, err
+	}
+	who, err := lc.WhoIs(ctx, remoteAddr)
+	if err != nil {
+		return "", nil, err
+	}
+	if who.Node == nil {
+		return "", nil, errors.New("whois: no node")
+	}
+	name, _, _ := strings.Cut(strings.TrimSuffix(who.Node.Name, "."), ".")
+	if name == "" {
+		return "", nil, errors.New("whois: node has no name")
+	}
+	return strings.ToLower(name), who.Node.Tags, nil
+}
+
 // TailnetDNS reads the MagicDNS suffix and the extra_records of the current netmap (#286). Records
 // of another type than A or AAAA, and values that are not addresses, are skipped.
 func (t *Tsnet) TailnetDNS(ctx context.Context) (TailnetDNS, error) {

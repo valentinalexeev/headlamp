@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WireGuard peers</title>
+</head>
+<body>
+<div class="hl" id="tailguard">
+  <div class="page">
+    <div class="head">
+      <div>
+        <h1>WireGuard peers</h1>
+        <p class="t2" id="sub" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div class="note crit" id="error" role="alert" hidden></div>
+    <div class="note plain" id="notice" role="status" hidden></div>
+    <section class="note" id="config" hidden>
+      <h2>Client configuration</h2>
+      <p class="t2">This is shown one time. Copy it to the device now. To show a new one, rotate the peer.</p>
+      <pre id="configtext"></pre>
+    </section>
+
+    <h2>Nodes</h2>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Node</th><th>State</th><th>Server key</th><th>Exit node</th><th>Egress</th><th>Last pull</th><th><span class="sr">Actions</span></th></tr></thead>
+        <tbody id="nodes"></tbody>
+      </table>
+    </div>
+
+    <h2>Peers</h2>
+    <form id="addform" class="rowbtns">
+      <label>Node <select id="addnode"></select></label>
+      <label>Name <input id="addname" maxlength="64" required></label>
+      <label>Owner <input id="addowner" maxlength="64" placeholder="you"></label>
+      <label>Days <input id="adddays" type="number" min="1"></label>
+      <label>Own public key <input id="addkey" maxlength="44" placeholder="empty: derived key"></label>
+      <button class="btn" type="submit">Add peer</button>
+    </form>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Name</th><th>Node</th><th>Owner</th><th>Address</th><th>Key</th><th>Expires</th><th>Handshake</th><th><span class="sr">Actions</span></th></tr></thead>
+        <tbody id="peers"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="/tailguard/static/tailguard.js" defer></script>
+</body>
+</html>

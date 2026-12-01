@@ -133,6 +133,19 @@ var Routes = map[string]Rule{
 	"POST /enroll/selection/preview":  need(FeatureEnroll, LevelAdmin),
 	"POST /enroll/selection/apply":    reauth(need(FeatureEnroll, LevelAdmin)),
 	"POST /enroll/selection/revert":   need(FeatureEnroll, LevelAdmin),
+	// tailguard WireGuard peers (#393), only with TAILGUARD_DB. The pull is the node's: checked by
+	// tag and node name.
+	"GET /tailguard":                         need(FeatureEnroll, LevelView),
+	"GET /tailguard/static/tailguard.js":     open,
+	"GET /tailguard/state.json":              need(FeatureEnroll, LevelView),
+	"POST /tailguard/nodes/{name}/approve":   reauth(need(FeatureEnroll, LevelAdmin)),
+	"POST /tailguard/nodes/{name}/unapprove": need(FeatureEnroll, LevelAdmin),
+	"DELETE /tailguard/nodes/{name}":         need(FeatureEnroll, LevelAdmin),
+	"POST /tailguard/peers":                  need(FeatureEnroll, LevelOperate),
+	"POST /tailguard/peers/{id}/revoke":      need(FeatureEnroll, LevelOperate),
+	"POST /tailguard/peers/{id}/rotate":      reauth(need(FeatureEnroll, LevelOperate)),
+	"POST /tailguard/peers/{id}/extend":      need(FeatureEnroll, LevelOperate),
+	"POST /tailguard/v1/pull":                machine,
 
 	// tasks
 	"GET /tasks":                       need(FeatureTasks, LevelView),

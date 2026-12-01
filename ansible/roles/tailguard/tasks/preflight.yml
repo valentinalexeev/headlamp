@@ -30,6 +30,18 @@
       ports on that address only, or 0.0.0.0 to publish them on all host addresses.
     quiet: true
 
+- name: Check the peer agent settings (#393)
+  ansible.builtin.assert:
+    that:
+      - tailguard_peer_agent_url is regex('^https?://[^/@\s]+/?\Z')
+      - tailguard_peer_agent_interval is regex('^[0-9]+(s|m|h)\Z')
+    fail_msg: >-
+      tailguard: tailguard_peer_agent_enabled is true, so tailguard_peer_agent_url must be the base URL of
+      node-control on the tailnet (http://<name> or https://<name>), and tailguard_peer_agent_interval a duration
+      such as 60s.
+    quiet: true
+  when: tailguard_peer_agent_enabled | bool
+
 - name: Check tailguard_status_port
   ansible.builtin.assert:
     that: tailguard_status_port | string == '' or (tailguard_status_port | string is regex('^[0-9]{1,5}\Z') and tailguard_status_port | int < 65536)

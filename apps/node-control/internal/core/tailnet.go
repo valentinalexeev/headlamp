@@ -23,6 +23,13 @@ type Healther interface {
 	Healthy(ctx context.Context) error
 }
 
+// NodeNamer is an optional Tailnet capability: the node name (the first label of its MagicDNS
+// name, which is the headscale given name) and the tags of the caller at remoteAddr. The tailguard
+// peer module (#393) needs it to know which node pulls; without it that module refuses to start.
+type NodeNamer interface {
+	WhoIsNode(ctx context.Context, remoteAddr string) (name string, tags []string, err error)
+}
+
 // DNSListener is an optional Tailnet capability: listeners for a DNS server on the node's own tailnet address, port
 // 53 (serve, #117). A Tailnet without it cannot answer DNS; the serve module then refuses to start its zone.
 type DNSListener interface {
@@ -103,6 +110,11 @@ func (l *Local) Dial(ctx context.Context, network, addr string) (net.Conn, error
 
 // WhoIs is a test-only stub: it always reports login "local" and no tags.
 func (l *Local) WhoIs(ctx context.Context, remoteAddr string) (string, []string, error) {
+	return "local", nil, nil
+}
+
+// WhoIsNode answers like WhoIs, as a node named "local" with no tags.
+func (l *Local) WhoIsNode(ctx context.Context, remoteAddr string) (string, []string, error) {
 	return "local", nil, nil
 }
 

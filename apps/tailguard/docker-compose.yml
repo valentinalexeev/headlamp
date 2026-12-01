@@ -93,6 +93,32 @@ services:
       retries: 3
       start_period: 10s
 
+  # Peer agent (#393), off by default: it runs only with COMPOSE_PROFILES=peer-agent in .env. It pulls the WireGuard
+  # peers of this node from node-control over the tailnet and applies them to wg0 with `wg set`. It keeps the peers
+  # and their expiry in ./peers, so it removes expired peers also when node-control is down, and restores the peers
+  # after a restart. Peers written by hand in wg0.conf are not changed. See README.md, "Peers from node-control".
+  peer-agent:
+    image: ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0
+    container_name: tailguard-peer-agent
+    profiles: [peer-agent]
+    network_mode: "service:tailguard"      # wg0, and the tailnet route to node-control
+    env_file: .env
+    cap_add: [NET_ADMIN]                   # wg set in the shared netns
+    depends_on:
+      tailguard:
+        condition: service_healthy
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/tailguard-peer-agent"]
+    volumes:
+      - ./run:/tmp                         # tailscaled.sock: the selected exit node for the status report
+      - ./peers:/var/lib/tailguard-peers   # managed peers and their expiry (0600, holds preshared keys)
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f tailguard-peer-agent >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
 networks:
   ip6net:
     enable_ipv6: true

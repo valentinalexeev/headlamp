@@ -34,6 +34,7 @@ import (
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/policy"
 	servemod "github.com/valentinalexeev/headlamp/apps/node-control/internal/serve"
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/servedns"
+	"github.com/valentinalexeev/headlamp/apps/node-control/internal/tailguard"
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/tailnet"
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/tailnetdns"
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/tasks"
@@ -211,6 +212,7 @@ func (w *world) modules() ([]core.Module, core.Env, error) {
 			"TASKS_POLL_SECONDS":     "1",
 			"SESSIONS_TAG":           "tag:browser-session",
 			"SERVE_DB":               filepath.Join(w.dir, "serve.db"),
+			"TAILGUARD_DB":           filepath.Join(w.dir, "tailguard.db"),
 			"SERVE_ZONE":             "svc.example.net",
 			"SERVE_BASE_DOMAIN":      "tailnet.example.net",
 			"SERVE_USER":             "demo",
@@ -276,6 +278,7 @@ func (w *world) modules() ([]core.Module, core.Env, error) {
 		servemod.New(env, client, servemod.WithDNS(sharedDNS)),
 		tailnetdns.New(env, client, sharedDNS),
 		access.New(env),
+		tailguard.New(env),
 		// The console OIDC sign-in (#366), with the demo's fake issuer.
 		&demoSignIn{idp: w.idp},
 		fleet.New(fleet.Deps{Others: func() []core.Module { return beforeFleet },

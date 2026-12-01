@@ -50,6 +50,14 @@ tailguard_wg_address: ["10.99.0.1/24", "fd99:7461:6c67::1/64"]
 #     allowed_ips: ["10.99.0.2/32", "fd99:7461:6c67::2/128"]
 #     preshared_key: "{{ vault_tailguard_psk_router1 }}"   # optional, a secret: keep it in a vault
 tailguard_peers: []
+# --- Peers from node-control (#393): off by default -----------------------------------------------------------------
+# true = run the peer agent: it pulls the WireGuard peers of this node from node-control (TAILGUARD_DB) over the
+# tailnet and applies them to wg0. tailguard_peers above stay as they are. Needs an image of 0.23.0 or later.
+tailguard_peer_agent_enabled: false
+# The base URL of node-control on the tailnet, for example http://node-control (REQUIRED when enabled).
+tailguard_peer_agent_url: ""
+# The time between pulls (a Go duration, at least 5s).
+tailguard_peer_agent_interval: "60s"
 # The IPv6 subnet of the compose network. Empty = IPv4 only.
 tailguard_ipv6_subnet: "fd99:7461:6c68::/64"
 

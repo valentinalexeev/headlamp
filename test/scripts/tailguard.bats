@@ -71,6 +71,12 @@ in_image() {
   assert_output ""
 }
 
+@test "image: the peer agent (#393) is there and stops on a missing TG_PEERS_URL" {
+  run in_image 'tailguard-peer-agent; echo "rc=$?"'
+  assert_output --partial "TG_PEERS_URL"
+  assert_output --partial "rc=64"
+}
+
 @test "image: tailscaled starts and answers on its socket" {
   run in_image 'tailscaled --tun=userspace-networking --state=mem: --socket=/tmp/t.sock >/tmp/log 2>&1 &
     i=0; while [ $i -lt 30 ]; do

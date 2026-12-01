@@ -2,6 +2,131 @@
 
 Notable changes, per [Keep a Changelog](https://keepachangelog.com). Versions follow [VERSIONING.md](VERSIONING.md).
 
+## 0.22.0 - 2026-12-01
+
+### Added
+
+- tailguard (#391): **tailguard image with tailscale at the repo pin.** New image `ghcr.io/valentinalexeev/headlamp/tailguard`: the upstream tailguard image at a pinned digest, with
+  tailscale at `TAILSCALE_VERSION` and the sidecar scripts `route-health.sh`, `track-exit-node.sh` and `verify.sh` in
+  `/usr/local/bin`. `apps/tailguard/docker-compose.yml` runs all three services from it at a release version, not
+  `ghcr.io/juhovh/tailguard:latest`, and no longer bind-mounts the scripts. The tailscale pin check covers the image.
+
+- ansible, tailguard (#392): **Ansible role for tailguard.** New Ansible role `ansible/roles/tailguard`: installs Docker Compose and the pinned tailguard image, writes
+  `docker-compose.yml`, `.env` and `wg0.conf`, makes the WireGuard server key on the host (Ansible never reads the
+  private key, the run prints the public key), logs the node in with the one-time key `tailguard_authkey` through a
+  0600 file that it removes, and checks the exit node and the egress. Peers are the variable `tailguard_peers`. The role
+  is off by default: it runs only on hosts in the `tailguard` group (`examples/private-repo/ansible`). The manual
+  procedure in `apps/tailguard/README.md` still works.
+
+- node-control (#400): **node-control warns about expiring nodes and recovery keys.** The Overview shows attention items for nodes that expire in 14 days or less. It also shows items for untagged
+  infrastructure nodes with an expiry date, and for recovery keys that expire in 14 days or less. The warnings are read
+  only and on by default. `TAILNET_INFRA_NODES` names more infrastructure nodes. `TAILNET_RECOVERY_KEY_TAGS` sets the
+  recovery key tags (default `tag:exit,tag:tailguard`, `off` turns them off). See "Expiry warnings" in the node-control
+  manual.
+
+- node-control (#401): **Expire a tailnet node from the node-control console.** node-control: the Nodes page has a section "Tailnet nodes" for nodes admins. **Expire node** asks for confirmation,
+  shows what stops, expires the node in headscale and also expires the reusable pre-auth key it registered with, if that
+  key is still valid. The node can then join again only with a new one-time key. The audit log records the admin, the
+  node and the time (`node.expire`). New API: `GET /nodes/tailnet.json` and `POST /nodes/tailnet/{hsid}/expire` (nodes
+  admin level; a tagged caller gets 403). See "Expire a node" in `apps/node-control/README.md`.
+
+- compose (#423): **The compose edge can serve the test file of the path check.** The TLS edge of `examples/compose/control` can serve the test file of the bridge path check at
+  `https://<HEADSCALE_DOMAIN>/<PATHCHECK_BLOB_PATH>/probe.bin`, from `${DATA_DIR}/pathcheck/probe.bin`. It is off by
+  default: without `PATHCHECK_BLOB_PATH` in `.env` the edge has no such route. Set `ingress_pathcheck_blob_url` of the
+  bridges to that URL. See "Path check test file" in the compose README.
+
+- node-control (#424): **The Nodes page shows the path check of each bridge.** The detail of a bridge on the Nodes page has a **Path to the control host** section: the class of the last path check run with its meaning, since when and how many runs in a row, the count of each class over the 24-hour history of the agent, and the findings of the last run. `GET /enroll/ingresses` now also returns `pathcheck_text`, the text of each class. Class names are still checked, and the text comes from node-control, never from the bridge. See "Bridge path check" in the node-control manual.
+
+- node-control (#429): **The policy console has a Map tab that shows the policy as an interactive graph.** node-control: the policy console has a new tab, `/policy/map` (`policy.view`, read-only, active with `POLICY_DB`). It
+  draws the live policy as a graph with the vendored Cytoscape.js 3.35.0 core (MIT). You can pan, zoom and drag, switch
+  between the `cose` and `breadthfirst` layouts, search names, ports and protocols, click a node to highlight its
+  neighbours, see tooltips with the rule references and line numbers, and filter by kind. A table view shows the same
+  paths as text. `make check-vendored` (part of `make lint`) pins the version and SHA-256 of the vendored file.
+
+- node-control (#431): **A reachability diff of a draft policy in the policy console.** node-control: the policy console preview now shows a reachability summary under the text diff, for example
+  "Reachability: 3 new paths, 1 removed path", and lists the added and removed edges and group members with their
+  rule references. A path is an edge with each group replaced by its members, so a new group member counts too. The
+  new API is `POST /policy/api/map/preview` (`policy.view`, same body as the preview, limit `POLICY_MAX_BYTES`): it
+  returns the graph of the draft and its edge diff against the live policy. It changes nothing and never logs policy
+  text. See the node-control README, section "Policy map".
+
+- node-control (#432): **An Overview item for each policy selector that matches no node.** node-control: with the policy console on (`POLICY_DB`), the Overview shows one `info` attention item for each tag,
+  group or user of the live policy that matches no headscale node. The item goes away when a node matches, links to the
+  policy map with that selector selected, and can be acknowledged. A user that is only a tag owner or a group member
+  gets no item. See "Selectors that match no node" in the node-control README.
+
+- node-control (#437): **A device drawer on the Devices page for diagnosis.** node-control: click a device name on the Devices page to open its drawer. The drawer shows the first and last
+  profile download and the format that the app asked for, the traffic and the credential state of each bridge
+  ("Has the current credential", "Update pending" or "Not known yet"), the tailnet devices of a self-enrolled person
+  (name, online, last seen) and a timeline (created, link issued, link used, profile downloaded, last traffic,
+  extended, revoked). The new API is `GET /enroll/devices/{id}` (enrolment view level). node-control now stores
+  `profile_format`, `created_at`, `invited_at`, `extended_at` and `revoked_at` for each device (SQLite and Redis,
+  carried by export and import). Devices made before this version show no time for these events.
+
+- node-control (#438): **The Devices page shows a health line for each bridge.** The enrolment Devices page has a **Bridges** strip above the table, with one line for each bridge: the sync state, whether the agent answered this page load and the time of its last answer, the egress self-test and the path check class. A line is red when the sync is pending, the agent did not answer or the egress self-test fails, and amber when the path check class is not `ok`. `GET /enroll/devices` returns the same data in `bridges`. The Traffic column header now reads "Traffic (partial)" instead of "Traffic*" when a bridge did not answer. No connection log and no client addresses are shown. See "Bridges" in the node-control manual.
+
+- node-control (#441): **Fix-it actions on a device row of the Devices page.** A device row on the Devices page has new actions. "Rotate credential" (a set-up device) gives the device a new subscription URL; the old one stops working. "Push now" (while a bridge has an update pending, also in the sync note) sends the credentials to every bridge at once through the new route `POST /enroll/sync` (operate level of enrolment, audit action `bridge.push`). "Copy support info" copies a summary of the device (state, bridges, last traffic) with no link, URL, UUID or secret. "New link" stays on a device that is not set up.
+
+- node-control (#447): **Trusted email domains for the admin sign-in.** `ADMIN_OIDC_TRUSTED_EMAIL_DOMAINS` (off by default) lets the admin sign-in accept an email in a listed domain when the
+  identity provider sends `email_verified` false or no claim. The email must still be the tailnet login. See "Trusted
+  email domains" in the node-control README, also for the Authentik, Keycloak and Entra ID mappings.
+
+- node-control (#450): **The self-enrolment page shows when each own device was last active.** `/me` has a "Last active" column for each own device. It shows the later of the last traffic and the last profile download, as a relative time with the exact UTC time on hover. "Never" means neither happened. The value can be up to about 5 minutes old. See "Last active" in the node-control manual.
+
+- node-control (#461): **Tailnet grants to group:<name> resolve from the OIDC groups of the owner.** A tailnet grant to `group:<name>` on a bridge in `"tailnet_access": "grants"` mode can now give access. Set
+  `OIDC_GROUP_GRANT_HOURS` (1 to 720, more than `OIDC_RECHECK_MINUTES`): node-control then stores the groups claim of
+  each OIDC sign-in on `/me` (only the `OIDC_ALLOWED_GROUPS` values when that is set), refreshes it at each re-check,
+  and matches group grants against it. The groups stop counting after N hours without a sign-in or re-check, after a
+  sign-out on `/me`, and when the person is locked. The bridge page shows each group grant with its number of matching
+  devices. The default is 0: off, and group grants stay "not resolved", as before. See "Group grants" in the
+  node-control README.
+
+- node-control (#469): **node-control asks for a new sign-in before sensitive console operations.** node-control: with `ADMIN_OIDC_REAUTH=1` (off by default, needs `ADMIN_OIDC_REQUIRED=1`), a sensitive route of the
+  console on HTTPS (key, grant, role, secret and policy changes) needs a sign-in of the last `ADMIN_OIDC_REAUTH_MINUTES`
+  (default 3). An older session gets a new sign-in with `prompt=login` and `max_age`. An identity provider that does not
+  prove the new sign-in with `auth_time` is refused and the session ends (`ADMIN_OIDC_REAUTH_UNPROVEN=logout`, the
+  default), or accepted with a warning in the log (`warn`). `ADMIN_OIDC_REAUTH_ROUTES` adds or removes routes. See
+  "Re-authentication for sensitive operations" in `apps/node-control/README.md`.
+
+### Changed
+
+- exit-node, node-control, funnel-ingress, tailnet-connector, ansible (#434): **Tailscale pin 1.104.7.** The tailscale pin `TAILSCALE_VERSION` is now `1.104.7` (was `1.104.5`). The exit-node, node-control, funnel-ingress,
+  funnel-sidecar and tailnet-connector images, the `tailscale.com` Go module, the Ansible `tailscale` role default and
+  the `tailnet-connector` chart `appVersion` use this version.
+
+- node-control (#439): **Devices filters for troubleshooting.** The Devices page has a new filter **Needs help** (set up but no traffic yet, or no traffic for more than 7 days), and
+  it is the default. The filters **Active**, **Expiring soon**, **Not set up**, **Revoked** and **All** stay. A link
+  without a filter now opens **Needs help**, not **Active**: use `?filter=active` for the old view. The search also finds the email of a person. The row of
+  a person or an owner shows counts, for example "2 devices · 1 connected today · 1 not set up". See "The Devices page
+  tree" in the node-control README.
+
+- node-control (#440): **Less noise in the Devices table.** The Devices page shows one row for each person. A device that an operator enrolled for the email of a person is in the
+  row of that person, marked "enrolled by an admin" (Lock does not revoke it). A waiting invitation for the email of
+  such an owner is in the row of that owner, not under "Invited, not signed in yet". The table has no Owner column: the
+  row of the person or the owner gives it. The Expires column shows days ("in 84 days"), with the date on hover. Two
+  devices with the same name in one row get a mark. See "The Devices page tree" in the node-control README.
+
+- **BREAKING** node-control (#448): **The console on HTTPS needs the OIDC sign-in as a second factor.** With `ADMIN_OIDC=1`, the console on HTTPS now needs the OIDC sign-in on each request, in addition to the tailnet login
+  (`ADMIN_OIDC_REQUIRED`, default `1`). Without a session, a page load goes to the sign-in and comes back to the page.
+  An API call gets `401`.
+
+  A session ends after `ADMIN_OIDC_IDLE_MINUTES` without a request (default 30). The top bar
+  shows "Sign in" or "Signed in as" and "Sign out". The plain listener on port 80 does not change: it is the break-glass
+  way in, with one factor. See "Required sign-in" in `apps/node-control/README.md`.
+
+- **BREAKING** terraform (#467): **The GCP modules need the Google provider 8.** The Terraform modules `exit-node-vm/gcp` (#462) and `control-host/gcp` now need the Google provider `~> 8.11`
+  instead of `~> 7.0`. The plan tests of both modules pass with provider 8.12.0. The resources and the inputs of the
+  modules do not change.
+
+### Security
+
+- **BREAKING** tailguard (#390): **tailguard joins as a tagged node with internet-only access.** tailguard joins the tailnet with a one-time pre-auth key for `tag:tailguard` (new in `tagOwners` of the example
+  policies), not as a user. The example policy gives the tag only `autogroup:internet`, so a WireGuard peer reaches no
+  tailnet address. The exit-node tracker selects only exit nodes with `EXIT_NODE_TAG` (default `tag:exit`). Three
+  settings are now required in `.env` and `docker compose up` stops without them: `TG_LAN_ACCESS` (`0` internet only,
+  `1` the LAN of the host too), `TG_STATUS_PORT` (empty = status page off; it replaces `TG_WEBUI_PORT`) and
+  `TG_BIND_ADDR` (the host address of the published ports; `0.0.0.0` = all). See `apps/tailguard/README.md`.
+
 ## 0.21.2 - 2026-11-23
 
 ### Added

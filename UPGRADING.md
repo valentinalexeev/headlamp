@@ -9,6 +9,50 @@ To upgrade more than one release, do the sections in order, from the oldest to t
 Each release has a section here before its tag (see [VERSIONING.md](VERSIONING.md)). A release with no site action
 says "No action required".
 
+## 0.22.0
+
+### tailguard joins as a tagged node with internet-only access (#390)
+
+tailguard (`apps/tailguard`), if you run it:
+
+1. Add `tag:tailguard` to `tagOwners` of your policy (admin and service identities only) and the rule
+   `{"action": "accept", "src": ["tag:tailguard"], "dst": ["autogroup:internet:*"]}`.
+2. Add to `.env`: `TG_LAN_ACCESS=0`, `TG_STATUS_PORT=` and `TG_BIND_ADDR=<host-lan-ip>`. To keep the old behavior,
+   set `TG_LAN_ACCESS=1`, `TG_STATUS_PORT=8088` and `TG_BIND_ADDR=0.0.0.0`. Remove `TG_WEBUI_PORT`.
+3. Make sure that your exit nodes have `tag:exit`, or set `EXIT_NODE_TAG`.
+4. Register the node again with the tagged key. Put a one-time `tag:tailguard` pre-auth key in `TS_AUTHKEY`. Run
+   `docker compose down && rm -rf state/ && docker compose up -d`. Delete the old node in headscale. Remove
+   `TS_AUTHKEY` from `.env`.
+
+### tailguard image with tailscale at the repo pin (#391)
+
+tailguard (`apps/tailguard`), if you run it:
+
+1. Copy the new `docker-compose.yml`. Or change the three `image:` lines to
+   `ghcr.io/valentinalexeev/headlamp/tailguard:<release>`. Then remove the script bind mounts and entrypoint paths,
+   as in the new file.
+2. Run `docker compose up -d`. The state in `state/` stays; the node does not log in again.
+
+### The compose edge can serve the test file of the path check (#423)
+
+Take the new `compose.yaml` and `caddy/Caddyfile` together: the Caddyfile reads `PATHCHECK`, which `compose.yaml` sets.
+
+### Tailscale pin 1.104.7 (#434)
+
+Set the site `TAILSCALE_VERSION` file to `1.104.7` and run `make bump-tailscale-version VERSION=1.104.7`.
+
+### The console on HTTPS needs the OIDC sign-in as a second factor (#448)
+
+If you set `ADMIN_OIDC=1`: after the upgrade, each admin must sign in on `https://<ADMIN_CONSOLE_NAME>`. Without a
+session, the logins of `ADMIN_USERS` have no role on port 443. Make sure that the console client at the identity
+provider works for each admin before you upgrade. To keep the old behavior, set `ADMIN_OIDC_REQUIRED=0`. Check who can
+reach port 80 of node-control in the tailnet policy: that listener still accepts the tailnet login alone.
+
+### The GCP modules need the Google provider 8 (#467)
+
+If your site configuration pins `hashicorp/google` to 7.x, change the pin to allow 8.11 or later. Then run
+`terraform init -upgrade` and check that `terraform plan` shows no changes before you apply.
+
 ## 0.21.2
 
 ### The HTTPS console accepts its own name (#445)

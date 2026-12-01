@@ -14,15 +14,15 @@ test-check-denylist: bats-init
 
 test-exit-node-state: bats-init
 	./scripts/test/exit-node-state/run_tests.sh
-	sh scripts/test/exit-node-health/run_tests.sh
+	$(BATS) test/scripts/exit-node-health.bats
 	$(BATS) test/scripts/fleet-check.bats
 
 # #300: an interface change must change the compatibility matrix of node-control.
 check-compat:
 	scripts/check-compat.sh $(or $(BASE),origin/main)
 
-test-check-compat:
-	bash scripts/test/check-compat/run_tests.sh
+test-check-compat: bats-init
+	$(BATS) test/scripts/check-compat.bats
 
 # #195: scripts/fleet-check.sh with a fake curl (no network).
 # #391: the tailguard image (built from this checkout, tailscale at the pin) and its exit-node tracker. Needs docker.
@@ -44,8 +44,8 @@ test-sh: bats-init
 	$(BATS) --recursive test/scripts
 
 # #196: apps/exit-node/health.sh with fakes (no network).
-test-exit-node-health:
-	sh scripts/test/exit-node-health/run_tests.sh
+test-exit-node-health: bats-init
+	$(BATS) test/scripts/exit-node-health.bats
 
 # needs docker: the images read site config mounted at runtime (#97). IMAGE=headscale|exit-node|all
 test-runtime-config:
@@ -81,8 +81,8 @@ test-ansible-os:
 check-tailscale-pins:
 	scripts/check-tailscale-pins.sh
 
-test-tailscale-pins:
-	scripts/test/tailscale-pins/run_tests.sh
+test-tailscale-pins: bats-init
+	$(BATS) test/scripts/tailscale-pins.bats
 
 check-headscale-pin:
 	scripts/check-headscale-pin.sh
@@ -91,8 +91,8 @@ check-headscale-pin:
 check-vendored:
 	scripts/check-vendored.sh
 
-test-headscale-pin:
-	scripts/test/headscale-pin/run_tests.sh
+test-headscale-pin: bats-init
+	$(BATS) test/scripts/headscale-pin.bats
 
 # Route approval by policy (autoApprovers) with real tailscale clients on the pinned headscale; needs docker.
 # FROM=<image> first builds the state on that image, then upgrades in place to the pinned one.
@@ -218,9 +218,9 @@ lint:
 	  scripts/tasks.sh scripts/test/tasks/run.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
 	  scripts/headscale-tag-node.sh scripts/test/headscale-tag-node/run.sh scripts/test/bridge-selection/run.sh \
 	  .githooks/pre-commit .githooks/commit-msg \
-	  apps/tailguard/*.sh apps/headscale/*.sh scripts/test/feature-defaults/run.sh scripts/check-enroll-paths.sh scripts/smoke-test.sh scripts/test/exit-node-health/run_tests.sh \
+	  apps/tailguard/*.sh apps/headscale/*.sh scripts/test/feature-defaults/run.sh scripts/check-enroll-paths.sh scripts/smoke-test.sh \
 	  scripts/fleet-check.sh scripts/check-set-eu.sh scripts/check-vendored.sh \
-	  scripts/check-compat.sh scripts/test/check-compat/run_tests.sh \
+	  scripts/check-compat.sh \
 	  scripts/ssh-cert-sign.sh scripts/test/ssh-ca/e2e-docker.sh ansible/roles/ssh-ca/tests/render.sh
 	./scripts/check-set-eu.sh
 	./scripts/check-feature-defaults.sh

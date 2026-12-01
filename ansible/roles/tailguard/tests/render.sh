@@ -78,7 +78,18 @@ if run "good variables pass" pass; then
   # Strict rp_filter (the Ubuntu default) drops the peer UDP: tailscale routes the peers through tailscale0.
   has "$T/compose.yml" '^ +- net\.ipv4\.conf\.all\.rp_filter=2$' && ok "compose sets a loose rp_filter" || bad "compose rp_filter"
   [ "$(grep -c 'image: ghcr.io/valentinalexeev/headlamp/tailguard:' "$T/compose.yml")" = 3 ] && ok "compose uses the image three times" || bad "compose image"
+  has "$T/compose.yml" '^  peer-agent:' && bad "the peer agent is on by default" || ok "the peer agent is off by default"
+  grep -q '^TG_PEERS_URL=' "$T/env" && bad ".env has TG_PEERS_URL by default" || ok ".env has no TG_PEERS_URL by default"
 fi
+# #393: the peer agent, on.
+if run "peer agent on passes" pass '{"tailguard_peer_agent_enabled": true, "tailguard_peer_agent_url": "http://node-control"}'; then
+  has "$T/compose.yml" '^  peer-agent:' && ok "compose has the peer agent" || bad "compose peer agent"
+  has "$T/compose.yml" 'entrypoint: \["/usr/local/bin/tailguard-peer-agent"\]' && ok "compose runs the agent binary" || bad "compose agent entrypoint"
+  grep -qxF "TG_PEERS_URL=http://node-control" "$T/env" && ok ".env TG_PEERS_URL" || bad ".env TG_PEERS_URL"
+fi
+check "peer agent without a URL fails" fail '{"tailguard_peer_agent_enabled": true}'
+check "peer agent with a URL with a login fails" fail '{"tailguard_peer_agent_enabled": true, "tailguard_peer_agent_url": "http://u:p@node-control"}'
+check "peer agent with a bad interval fails" fail '{"tailguard_peer_agent_enabled": true, "tailguard_peer_agent_url": "http://node-control", "tailguard_peer_agent_interval": "1 minute"}'
 # The role default pins the same image as apps/tailguard/docker-compose.yml.
 want="$(sed -n 's/^tailguard_image: //p' "$role/defaults/main.yml")"
 grep -qF "image: $want" "$role/../../../apps/tailguard/docker-compose.yml" && ok "the image pin matches apps/tailguard" || bad "image pin differs from apps/tailguard ($want)"

@@ -33,11 +33,14 @@ var machineRoutes = map[string]string{
 	"GET /ingress/v1/config": "tag:funnel-ingress", // the funnel route table: names, ports, targets
 	"POST /ingress/v1/state": "tag:funnel-ingress", // the ingress report; the answer is empty
 	"POST /serve/v1/cert":    "tag:serve",          // a TLS certificate for a CSR; the node keeps its own key
+	// #393: the WireGuard peer set of the calling node only (peer public keys, preshared keys, addresses). No
+	// pre-auth, API or admin key, and nothing of another node.
+	"POST /tailguard/v1/pull": "tag:tailguard",
 }
 
 // machineTags are the tags the walk calls as: those of the machine routes, and other node tags of the demo.
-var machineTags = []string{"tag:funnel-ingress", "tag:serve", "tag:ingress", "tag:exit", "tag:task-runner",
-	"tag:node-control"}
+var machineTags = []string{"tag:funnel-ingress", "tag:serve", "tag:tailguard", "tag:ingress", "tag:exit",
+	"tag:task-runner", "tag:node-control"}
 
 // publicRoutes are the public enrolment routes, called without a login or a session.
 var publicRoutes = []string{"GET /me", "POST /me/devices", "GET /me/devices/1", "GET /e/x", "GET /sub/x",

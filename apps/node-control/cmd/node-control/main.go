@@ -28,6 +28,7 @@ import (
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/policy"
 	servemod "github.com/valentinalexeev/headlamp/apps/node-control/internal/serve"
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/servedns"
+	"github.com/valentinalexeev/headlamp/apps/node-control/internal/tailguard"
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/tailnet"
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/tailnetdns"
 	"github.com/valentinalexeev/headlamp/apps/node-control/internal/tasks"
@@ -152,6 +153,8 @@ func buildModules(env core.Env, hc *http.Client) ([]core.Module, error) {
 		// Serve (#117): on with SERVE_DB. It reads nodes uncached, so a new replica answers DNS within one refresh.
 		servemod.New(env, hsClient, servemod.WithDNS(sharedDNS)),
 		tdns,
+		// tailguard WireGuard peers (#393): on with TAILGUARD_DB.
+		tailguard.New(env, tailguard.WithAudit(audit)),
 		// Access (#123): roles and grants stored by the UI, on with ADMIN_DB or REDIS_URL.
 		access.New(env),
 		// Fleet (#195): read-only versions of node-control, headscale, every tailscale client and

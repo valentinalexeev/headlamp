@@ -1991,6 +1991,61 @@ The ingress reaches two machine endpoints on the admin listener: `GET /ingress/v
 
 > **WARNING:** Do not use `FUNNEL_TAG_OWNERS` to control who can mint keys. Headscale does not check tag ownership when a key is created or used. The controls are the fixed tags and the user gate.
 
+## WireGuard peers of tailguard nodes (optional)
+
+Set `TAILGUARD_DB` to manage the WireGuard peers of tailguard nodes (`apps/tailguard`) in node-control (#393). Each peer has an owner, an expiry, a revoke action and audit entries. Without `TAILGUARD_DB`, the module registers nothing.
+
+The node is unattended and node-control never connects to it. The peer agent on the node pulls its peer set from node-control over the tailnet (`POST /tailguard/v1/pull` on the admin listener). Thus a node behind NAT, or a node that is often off, works.
+
+How node-control knows the node:
+
+- WhoIs gives the tags and the node name of the caller. There is no agent token.
+- Only a node with `TAILGUARD_TAG` can pull. Another node gets 403. A person gets 403.
+- The answer has the peers of the calling node only. It has no pre-auth key, API key or admin credential (ADR 0006).
+
+Approval of a node:
+
+1. The node reports the public key of its WireGuard server with each pull.
+2. On its first pull, the node is "waiting for approval". It gets no peers. An Attention item shows it.
+3. Run `wg show wg0 public-key` on the node. Compare the key with the key on the page.
+4. Approve the node. Give the endpoint that clients connect to (`host:port`), the client network (CIDR) and an optional DNS server.
+5. If the node reports another key later, it is pending again. It keeps the peers that it has, but it gets no changes until you approve the new key.
+
+> **CAUTION:** Give a client network inside the `wg0` address range that the peers in `wg0.conf` do not use, for example `10.99.0.128/25` when `wg0` has `10.99.0.1/24`. The agent adds no routes. node-control does not know the addresses of the peers in `wg0.conf`.
+
+Peers:
+
+- **Derived key** (the default). node-control derives the private key and the preshared key from `ENROLL_SECRET_KEY`, the node, the peer id and the epoch. It stores no private key.
+- **Client key**. The client makes its own key pair and gives its public key. node-control derives only the preshared key.
+- The page shows the client configuration one time, when you add or rotate the peer. Copy it to the device. To show the configuration as a QR code, run `qrencode -t ansiutf8 < client.conf`. A lost configuration needs a rotate.
+- **Rotate** moves the peer to the next epoch: a new key and a new preshared key. For a client key, give the new public key.
+- **Revoke** removes the peer from the next pull. The agent removes it from `wg0` in one pull interval.
+- **Expiry**. Each peer has an expiry (`TAILGUARD_PEER_DAYS`, at most `TAILGUARD_MAX_PEER_DAYS`). The agent keeps the expiry and removes an expired peer, also when node-control is down. **Extend** sets a new expiry.
+
+The page is `/tailguard`. It needs the `enroll` permission: `enroll.view` to read, `enroll.operate` for peers, `enroll.admin` to approve a node. Give these permissions with `ADMIN_USERS` or `ADMIN_CONFIG` (see "Admin roles"). The module has no admin list of its own.
+
+Each pull also gives the status of the node: the last handshake of each peer, the exit node and the egress check. Attention shows a node in these conditions:
+
+- The node waits for approval.
+- The node reports a changed key.
+- The node did not pull for `TAILGUARD_STALE_AFTER`.
+- The egress check of the node failed.
+- The node has no exit node.
+
+| variable | purpose |
+|---|---|
+| `TAILGUARD_DB` | The path of the SQLite database. It enables the module. Put it on the state volume, for example `/var/lib/tailscale/tailguard.db`. It has no private key, but it has the names and owners of the devices. |
+| `TAILGUARD_TAG` | The tag of a tailguard node. Only a node with this tag can pull. The default is `tag:tailguard`. |
+| `TAILGUARD_PEER_DAYS` | The validity of a new peer, in days. The default is 90. |
+| `TAILGUARD_MAX_PEER_DAYS` | The longest validity that an operator can give, in days. The default is 365. |
+| `TAILGUARD_STALE_AFTER` | The time without a pull before Attention shows the node. The default is `10m`. The minimum is `1m`. |
+| `ENROLL_SECRET_KEY` | Required, at least 16 bytes. The keys come from it. If you change it, every derived key changes: rotate all peers. |
+| `ENROLL_ALLOWED_HOSTS` | Required, with no bare `*` (the Host guard of the admin listener). |
+
+In the tailnet policy, let only `TAILGUARD_TAG` reach node-control on the admin port. For example: `{"action": "accept", "src": ["tag:tailguard"], "dst": ["tag:node-control:443"]}`. Use the port of your admin listener.
+
+> **WARNING:** Keep `ENROLL_SECRET_KEY` secret. A person who has it and the peer id can calculate the private key and the preshared key of each derived peer.
+
 ## Serve module (optional)
 
 Serve (#117) gives tailnet-only names, with HTTPS, to services that run behind a proxy. An example is a Kubernetes

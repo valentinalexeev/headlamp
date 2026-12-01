@@ -60,7 +60,9 @@
       {{ not (tailguard_applied | default(false) | bool) and
          (tailguard_compose_file is changed or tailguard_env is changed or tailguard_wg_conf is changed) }}
     tailguard_all_running: >-
-      {{ (tailguard_running.stdout_lines | default([]) | sort) == ['exit-node-tracker', 'route-health', 'tailguard'] }}
+      {{ (tailguard_running.stdout_lines | default([]) | sort) ==
+         (['exit-node-tracker', 'route-health', 'tailguard'] + (['peer-agent'] if tailguard_peer_agent_enabled | bool else []))
+         | sort }}
 
 - name: Start tailguard
   ansible.builtin.include_tasks: up.yml

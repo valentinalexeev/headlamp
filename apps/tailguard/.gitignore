@@ -3,3 +3,4 @@
 config/wg0.conf
 state/*
 !state/.gitignore
+peers/

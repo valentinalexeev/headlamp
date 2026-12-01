@@ -10,6 +10,7 @@ import (
 type Who struct {
 	Login string
 	Tags  []string
+	Node  string // the node name WhoIsNode gives
 	Err   error
 }
 
@@ -39,4 +40,17 @@ func (f *FakeTailnet) WhoIs(ctx context.Context, remoteAddr string) (string, []s
 		return "", nil, errors.New("fake tailnet: unknown address")
 	}
 	return w.Login, w.Tags, w.Err
+}
+
+// WhoIsNode answers like WhoIs, with Who.Node as the node name.
+func (f *FakeTailnet) WhoIsNode(ctx context.Context, remoteAddr string) (string, []string, error) {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return "", nil, err
+	}
+	w, ok := f.who[host]
+	if !ok {
+		return "", nil, errors.New("fake tailnet: unknown address")
+	}
+	return w.Node, w.Tags, w.Err
 }

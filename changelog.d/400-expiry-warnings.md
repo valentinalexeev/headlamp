@@ -5,6 +5,7 @@ section: Added
 status: done
 title: node-control warns about expiring nodes and recovery keys
 components: [node-control]
+pr: 499
 ---
 ## Summary
 

@@ -172,7 +172,7 @@ func checkEgress(ctx context.Context, probe string) Egress {
 		e.Error = "no answer"
 		return e
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode >= http.StatusBadRequest {
 		e.Error = fmt.Sprintf("HTTP %d", resp.StatusCode)
 		return e

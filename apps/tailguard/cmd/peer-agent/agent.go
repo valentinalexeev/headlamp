@@ -31,7 +31,8 @@ func (p Peer) expired(now time.Time) bool { return now.Unix() >= p.Expires }
 
 // Limits for a peer from the network.
 const (
-	keyLen          = 32 // bytes of a WireGuard key
+	stateMode       = 0o600 // the peer state file holds public keys only, but stays private
+	keyLen          = 32    // bytes of a WireGuard key
 	maxAllowedIPs   = 8
 	maxAllowedIPLen = 50
 )
@@ -135,16 +136,16 @@ func (a *Agent) save() error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
+	if err := tmp.Chmod(stateMode); err != nil {
+		_ = tmp.Close()
 		return err
 	}
 	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Sync(); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Close(); err != nil {

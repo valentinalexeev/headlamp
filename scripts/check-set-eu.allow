@@ -14,8 +14,6 @@ scripts/test/check-compat/run_tests.sh
 scripts/test/compose-control/smoke-docker.sh
 scripts/test/exit-node-health/run_tests.sh
 scripts/test/exit-node-state/run_tests.sh
-scripts/test/fleet-run/run_tests.sh
-scripts/test/fly-snapshot/run_tests.sh
 scripts/test/funnel-tls/e2e-docker.sh
 scripts/test/gateway-controller/e2e-kind.sh
 scripts/test/headscale-pin/run_tests.sh
@@ -34,9 +32,7 @@ scripts/test/route-provisioner/run.sh
 scripts/test/runtime-config/run_tests.sh
 scripts/test/serve/e2e-acme-docker.sh
 scripts/test/serve/e2e-docker.sh
-scripts/test/site-mk/run_tests.sh
 scripts/test/ssh-ca/e2e-docker.sh
-scripts/test/ssh-ca/run_tests.sh
 scripts/test/ssm-state/e2e-docker.sh
 scripts/test/ssm-state/vm-e2e.sh
 scripts/test/tailnet-access/e2e-docker.sh
@@ -44,4 +40,3 @@ scripts/test/tailnet-access/grants-e2e.sh
 scripts/test/tailnet-dns/e2e-docker.sh
 scripts/test/tailscale-pins/run_tests.sh
 scripts/test/tasks/run.sh
-scripts/test/tf-run/run_tests.sh

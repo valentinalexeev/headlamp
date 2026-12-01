@@ -6,8 +6,8 @@
 hooks:
 	@git config core.hooksPath .githooks
 
-test-tf-run:
-	./scripts/test/tf-run/run_tests.sh
+test-tf-run: bats-init
+	$(BATS) test/scripts/tf-run.bats
 
 test-check-denylist: bats-init
 	$(BATS) test/scripts/check-denylist.bats
@@ -213,15 +213,15 @@ release-preflight:
 	scripts/release-preflight.sh $(or $(REF),HEAD)
 
 lint:
-	shellcheck -S warning -x scripts/*.sh scripts/test/tf-run/run_tests.sh \
+	shellcheck -S warning -x scripts/*.sh \
 	  scripts/test/exit-node-state/run_tests.sh scripts/test/runtime-config/run_tests.sh scripts/test/headscale-policy/run.sh scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
-	  scripts/tasks.sh scripts/test/tasks/run.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh scripts/test/fleet-run/run_tests.sh scripts/test/fly-snapshot/run_tests.sh scripts/test/site-mk/run_tests.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
+	  scripts/tasks.sh scripts/test/tasks/run.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
 	  scripts/headscale-tag-node.sh scripts/test/headscale-tag-node/run.sh scripts/test/bridge-selection/run.sh \
 	  .githooks/pre-commit .githooks/commit-msg \
 	  apps/tailguard/*.sh apps/headscale/*.sh scripts/test/feature-defaults/run.sh scripts/check-enroll-paths.sh scripts/smoke-test.sh scripts/test/exit-node-health/run_tests.sh \
 	  scripts/fleet-check.sh scripts/check-set-eu.sh scripts/check-vendored.sh \
 	  scripts/check-compat.sh scripts/test/check-compat/run_tests.sh \
-	  scripts/ssh-cert-sign.sh scripts/test/ssh-ca/run_tests.sh scripts/test/ssh-ca/e2e-docker.sh ansible/roles/ssh-ca/tests/render.sh
+	  scripts/ssh-cert-sign.sh scripts/test/ssh-ca/e2e-docker.sh ansible/roles/ssh-ca/tests/render.sh
 	./scripts/check-set-eu.sh
 	./scripts/check-feature-defaults.sh
 	./scripts/check-enroll-paths.sh
@@ -247,24 +247,24 @@ test-access-e2e:
 	sh scripts/test/access/e2e-docker.sh
 
 # #194: mk/site.mk and scripts/deploy-fly.sh in a throwaway site repo (fake flyctl, no network).
-test-site-mk:
-	bash scripts/test/site-mk/run_tests.sh
+test-site-mk: bats-init
+	$(BATS) test/scripts/site-mk.bats
 
 # #197: a volume snapshot before each headscale deploy (fake flyctl).
-test-fly-snapshot:
-	bash scripts/test/fly-snapshot/run_tests.sh
+test-fly-snapshot: bats-init
+	$(BATS) test/scripts/fly-snapshot.bats
 
 # #199: fleet Ansible runs that skip nodes that are down and list them as pending (real ansible, no hosts).
-test-fleet-run:
-	bash scripts/test/fleet-run/run_tests.sh
+test-fleet-run: bats-init
+	$(BATS) test/scripts/fleet-run.bats
 
 # #213: tailscaled state in SSM keeps the node across a new instance (headscale + LocalStack).
 test-ssm-state-e2e:
 	bash scripts/test/ssm-state/e2e-docker.sh
 
 # ssh-ca role: the CI signing script (fast, no hosts) and the role against a real sshd in a container.
-test-ssh-ca:
-	bash scripts/test/ssh-ca/run_tests.sh
+test-ssh-ca: bats-init
+	$(BATS) test/scripts/ssh-ca.bats
 test-ssh-ca-e2e:
 	@set -e; for b in $(or $(BASE_IMAGE),ubuntu:26.04 debian:13); do echo "== $$b"; bash scripts/test/ssh-ca/e2e-docker.sh $$b; done
 

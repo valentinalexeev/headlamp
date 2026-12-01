@@ -29,56 +29,66 @@ func TestPathcheckLab(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no answers in PATHCHECK_LAB_DIR: %v", err)
 	}
-	const tok = "lab-token"
 	for _, file := range files {
 		name := strings.TrimSuffix(filepath.Base(file), ".json")
-		class, run, _ := strings.Cut(name, ".")
-		t.Run(name, func(t *testing.T) {
-			body, err := os.ReadFile(file) //nolint:gosec // a file of the lab test
-			if err != nil {
-				t.Fatal(err)
-			}
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/v1/pathcheck" || r.Header.Get("Authorization") != "Bearer "+tok {
-					http.NotFound(w, r)
-					return
-				}
-				_, _ = w.Write(body)
-			}))
-			defer srv.Close()
-			f := newRegFx(t, func(rc *RegistryConfig) {
-				rc.Agents = map[string]Agent{"ingress-1": NewAgent(srv.URL, tok, nil)}
-			})
-			items, lines, err := attentionFor(f).Attention(context.Background(), "alice@")
-			if err != nil {
-				t.Fatal(err)
-			}
-			var line *core.SystemLine
-			for i := range lines {
-				if lines[i].Name == "Bridge paths" {
-					line = &lines[i]
-				}
-			}
-			if line == nil {
-				t.Fatalf("no Bridge paths line: %+v", lines)
-			}
-			it := itemWithID(items, "bridge-path-ingress-1")
-			t.Logf("line %s: %s; item %+v", line.State, line.Summary, it)
-			switch {
-			case class == pathClassOK || run == "1":
-				if it != nil {
-					t.Fatalf("an item for %s, run %s: %+v", class, run, it)
-				}
-				if class == pathClassOK && line.State != "ok" {
-					t.Fatalf("ok line: %+v", line)
-				}
-			case it == nil || !strings.Contains(it.Title, class):
-				t.Fatalf("no item for %s after two runs: %+v", class, it)
-			case labCritical[class] && (it.Level != core.LevelCritical || line.State != "critical"):
-				t.Fatalf("%s must be critical: %+v %+v", class, it, line)
-			case !labCritical[class] && (it.Level != core.LevelInfo || line.State != "ok"):
-				t.Fatalf("%s must be info: %+v %+v", class, it, line)
-			}
-		})
+		t.Run(name, func(t *testing.T) { checkLabAnswer(t, file, name) })
 	}
+}
+
+// labToken is the agent token of the stub agent.
+const labToken = "lab-token"
+
+// checkLabAnswer serves one recorded answer (<class>.<run>.json) through a stub agent and checks the overview.
+func checkLabAnswer(t *testing.T, file, name string) {
+	t.Helper()
+	class, run, _ := strings.Cut(name, ".")
+	body, err := os.ReadFile(file) //nolint:gosec // a file of the lab test
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/pathcheck" || r.Header.Get("Authorization") != "Bearer "+labToken {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	f := newRegFx(t, func(rc *RegistryConfig) {
+		rc.Agents = map[string]Agent{"ingress-1": NewAgent(srv.URL, labToken, nil)}
+	})
+	items, lines, err := attentionFor(f).Attention(context.Background(), "alice@")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := bridgePathsLine(t, lines)
+	it := itemWithID(items, "bridge-path-ingress-1")
+	t.Logf("line %s: %s; item %+v", line.State, line.Summary, it)
+	switch {
+	case class == pathClassOK || run == "1":
+		if it != nil {
+			t.Fatalf("an item for %s, run %s: %+v", class, run, it)
+		}
+		if class == pathClassOK && line.State != "ok" {
+			t.Fatalf("ok line: %+v", line)
+		}
+	case it == nil || !strings.Contains(it.Title, class):
+		t.Fatalf("no item for %s after two runs: %+v", class, it)
+	case labCritical[class] && (it.Level != core.LevelCritical || line.State != "critical"):
+		t.Fatalf("%s must be critical: %+v %+v", class, it, line)
+	case !labCritical[class] && (it.Level != core.LevelInfo || line.State != "ok"):
+		t.Fatalf("%s must be info: %+v %+v", class, it, line)
+	}
+}
+
+// bridgePathsLine returns the "Bridge paths" system line, or fails the test.
+func bridgePathsLine(t *testing.T, lines []core.SystemLine) core.SystemLine {
+	t.Helper()
+	for _, l := range lines {
+		if l.Name == "Bridge paths" {
+			return l
+		}
+	}
+	t.Fatalf("no Bridge paths line: %+v", lines)
+	return core.SystemLine{}
 }

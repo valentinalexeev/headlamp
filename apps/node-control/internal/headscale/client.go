@@ -38,6 +38,9 @@ type Node struct {
 	// UserID is the id of the node's headscale user, 0 when the API omits it. Self-enrolment (#102) finds a
 	// person's nodes through it.
 	UserID uint64
+	// Expiry is when the node registration expires (#400). It is zero when the node never expires:
+	// the API omits the field, sends null, or sends the zero time.
+	Expiry time.Time
 }
 
 // UnmarshalJSON tolerates the variations between headscale versions: the id
@@ -53,6 +56,7 @@ func (n *Node) UnmarshalJSON(b []byte) error {
 		Online          bool            `json:"online"`
 		LastSeen        *time.Time      `json:"lastSeen"`
 		LastSeenSnake   *time.Time      `json:"last_seen"`
+		Expiry          *time.Time      `json:"expiry"`
 		IPAddresses     []string        `json:"ipAddresses"`
 		IPAddrSnake     []string        `json:"ip_addresses"`
 		ApprovedRoutes  []string        `json:"approvedRoutes"`
@@ -95,6 +99,9 @@ func (n *Node) UnmarshalJSON(b []byte) error {
 	}
 	if n.LastSeen == nil {
 		n.LastSeen = raw.LastSeenSnake
+	}
+	if raw.Expiry != nil && raw.Expiry.Year() > 1 {
+		n.Expiry = raw.Expiry.UTC()
 	}
 	if raw.User != nil && len(raw.User.ID) > 0 {
 		if n.UserID, err = parseID(raw.User.ID); err != nil {

@@ -138,7 +138,12 @@ func buildModules(env core.Env, hc *http.Client) ([]core.Module, error) {
 	var beforeFleet []core.Module
 	tsk := tasks.New(env, src)
 	mods := []core.Module{
-		tailnet.New(src, tracked, tailnet.WithKeyExpiry(hsClient.APIKeyExpiry), tailnet.WithKeyViewers(keyViewers(env))),
+		tailnet.New(src, tracked,
+			tailnet.WithKeyExpiry(hsClient.APIKeyExpiry), tailnet.WithKeyViewers(keyViewers(env)),
+			// Expiry warnings (#400): read only, on by default.
+			tailnet.WithExpiryWarnings(hsClient.ListPreAuthKeys,
+				tailnet.ParseList(env.Getenv("TAILNET_INFRA_NODES")),
+				tailnet.RecoveryKeyTags(env.Getenv("TAILNET_RECOVERY_KEY_TAGS")))),
 		nm,
 		enr,
 		pol,

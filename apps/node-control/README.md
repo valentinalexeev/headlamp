@@ -59,6 +59,8 @@ service account needs `roles/secretmanager.secretAccessor` on each secret. A tra
 | `HEADSCALE_API_KEY` | Secret. It lists nodes for discovery and for the tailnet status. Without it, `/tailnet/status` answers `not_configured` and only explicitly configured nodes exist. |
 | `TAILSCALE_AUTH_KEY` | Secret. The pre-auth key for the tailnet identity of this app. The tags come from the key, not from the client. |
 | `TAILNET_HOSTNAME` | The name on the tailnet. The default is `node-control`. |
+| `TAILNET_INFRA_NODES` | Optional. Node names, comma-separated, that count as infrastructure for the expiry warnings, besides nodes that advertise routes. See "Expiry warnings". |
+| `TAILNET_RECOVERY_KEY_TAGS` | Optional. The tags of the recovery keys, comma-separated. The default is `tag:exit,tag:tailguard`. `off` turns the key warning off. See "Expiry warnings". |
 | `TSNET_VERBOSE` | `1` forwards the logs of the embedded tailscale node (a large quantity of log lines). By default, the app logs only messages for users, such as the login URL. At start, the app waits up to 60 s for the node to join the tailnet. If the node cannot join (bad auth key, control server not reachable), the app exits with a non-zero code. |
 | `REDIS_URL` | Secret (never in a plain config file such as `fly.toml`). The plain `redis://` URL of the shared Redis on a private network. **Percent-encode the password** if it has `/`, `?`, `#` or `@` (#217). A base64 password often has `/`, and then the URL does not parse: `python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=""))' "$PW"`. Or make the password with `openssl rand -hex 32`, which has none of these. When it is set, the tailscale state is in Redis, not in a file (see "Tailscale state"). When it is not set, the state is in a file under `/var/lib/tailscale`, as before. |
 | `REDIS_CA_FILE` | Optional. A PEM file with the CA certificates that a `rediss://` `REDIS_URL` must chain to, instead of the system roots. Memorystore for Redis with in-transit encryption has its own server CA: download it (`gcloud redis instances describe ... --format='value(serverCaCerts[0].cert)'`) and set this. A file that does not read or has no certificate stops the start. |
@@ -642,6 +644,32 @@ The file is optional. Files from the Python version continue to work. Start from
   | `fly` | `{"app"}` |
 - `aliases`: `{"old-id": "node-name"}`, so that bookmarks and scripts with an old id continue to work.
 - `tailnetTrack`: extra headscale names to include in `/tailnet/status`.
+
+## Expiry warnings
+
+node-control reads the expiry of the headscale nodes and pre-auth keys (#400). It shows these attention items on the
+Overview:
+
+| Item | When | Level |
+|---|---|---|
+| A node expires | The node expires in 14 days or less, or it has expired. | `waiting` for a tagged or infrastructure node, `info` for other nodes |
+| An infrastructure node has an expiry date | An untagged infrastructure node has an expiry date, also more than 14 days away. | `waiting` |
+| A recovery key expires | The newest reusable key of a recovery tag expires in 14 days or less, or it has expired. | `waiting` |
+
+The rules:
+
+- A node or key that never expires gives no item.
+- An untagged node is infrastructure when it advertises an exit node or routes, or when `TAILNET_INFRA_NODES` names it.
+  No person logs such a node in again. Register it with a tagged pre-auth key, because tagged nodes never expire.
+- For each tag in `TAILNET_RECOVERY_KEY_TAGS`, only the newest reusable key that is not ephemeral counts. Thus an old
+  key that a rotation replaced gives no item. One-time and ephemeral keys give no item.
+- The Overview shows 20 node items at most, the nearest expiry first.
+- A new expiry date or a new key ends an acknowledgement.
+- The items have the same viewers as the warning about the headscale API key.
+- If headscale does not answer, the module shows no expiry items. It changes nothing in headscale.
+
+With login through OIDC, headscale can give personal devices an expiry date. Then each such device gives an `info`
+item near its expiry. You can acknowledge these items.
 
 ## Expire a node
 

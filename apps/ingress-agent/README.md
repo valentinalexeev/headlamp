@@ -262,3 +262,24 @@ peak memory (`VmHWM`) and the CPU time of the process to the end of the first ch
 
     go test -race ./...
     sh ../../scripts/test/ingress-agent-budget/budget.sh   # the resource budget, in Docker
+    make -C ../.. test-pathcheck-e2e                       # the path check under network faults, in Docker
+
+The lab test of the path check is in `tests/e2e/pathcheck`. It runs the pinned headscale with DERP and STUN, a file
+server for the transfer, a reference host and a bridge with this agent. It applies one network fault at a time and checks
+the class of two runs in a row:
+
+| Fault | Class |
+|---|---|
+| No fault | `ok` |
+| nftables drops TCP to the control host | `ip-blocked` |
+| iptables drops the TLS hello that has the name of the control host | `sni-blocked` |
+| nftables drops UDP to port 3478 | `udp-blocked` |
+| tc limits the rate on the side of the control host | `throttled` |
+| nftables drops the transfer after the first 128 KiB | `stalled` |
+| The resolver of the bridge gives a wrong address | `dns-tampered` |
+
+Then node-control reads the recorded answers. The test checks that the overview shows no item after one run, and an
+item after two runs. The item is critical for `ip-blocked`, `sni-blocked` and `dns-tampered`.
+
+The test needs Docker. The host kernel must have the iptables string match (`xt_string`), because nftables cannot
+find a name in a packet.

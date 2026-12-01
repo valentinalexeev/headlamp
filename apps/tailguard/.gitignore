@@ -4,3 +4,5 @@ config/wg0.conf
 state/*
 !state/.gitignore
 peers/
+# the peer agent binary from a local go build
+/peer-agent

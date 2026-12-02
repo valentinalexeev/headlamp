@@ -49,8 +49,8 @@ test-exit-node-health: bats-init
 	$(BATS) test/scripts/exit-node-health.bats
 
 # needs docker: the images read site config mounted at runtime (#97). IMAGE=headscale|exit-node|all
-test-runtime-config:
-	./scripts/test/runtime-config/run_tests.sh $(or $(IMAGE),all)
+test-runtime-config: bats-init
+	RUNTIME_CONFIG_IMAGES="$(if $(filter-out all,$(IMAGE)),$(IMAGE),headscale exit-node)" $(BATS) test/scripts/runtime-config.bats
 
 # The console CLI clients: the policy client, and the bridge selection pull command (#314), which CI runs through this
 # target.
@@ -106,8 +106,8 @@ test-task-runner:
 test-release: bats-init
 	$(BATS) test/scripts/release.bats
 
-test-manual-style:
-	./scripts/test/manual-style/run_tests.sh
+test-manual-style: bats-init
+	$(BATS) test/scripts/manual-style.bats
 
 # Checks every manual, or only those changed since a ref: make check-manuals BASE=origin/main
 check-manuals:
@@ -221,7 +221,7 @@ release-preflight:
 
 lint:
 	shellcheck -S warning -x scripts/*.sh \
-	  scripts/test/runtime-config/run_tests.sh scripts/test/headscale-policy/run.sh scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
+	  scripts/test/headscale-policy/run.sh scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
 	  scripts/tasks.sh scripts/test/tasks/run.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
 	  scripts/headscale-tag-node.sh scripts/test/headscale-tag-node/run.sh scripts/test/bridge-selection/run.sh \
 	  .githooks/pre-commit .githooks/commit-msg \

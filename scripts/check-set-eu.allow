@@ -3,9 +3,6 @@
 ansible/roles/ingress-agent/tests/preflight-check.sh
 ansible/roles/ingress-agent/tests/source-check.sh
 ansible/roles/ssh-ca/tests/render.sh
-apps/node-control/scripts/test_enroll_backup.sh
-apps/node-control/scripts/test_measure_memory.sh
-apps/node-control/scripts/test_profile_canary.sh
 scripts/test/access/e2e-docker.sh
 scripts/test/ansible-os/run.sh
 scripts/test/bridge-policy/e2e-docker.sh

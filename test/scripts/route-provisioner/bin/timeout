@@ -1,0 +1,6 @@
+#!/bin/bash
+# Fake timeout for route-provisioner.bats: the probed command is `bash -c ... _ IP PORT`; addresses listed in
+# $T_BLOCKED fail, all others connect.
+shift
+for ip in ${T_BLOCKED:-}; do [[ " $* " == *" $ip "* ]] && exit 1; done
+exit 0

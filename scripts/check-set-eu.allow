@@ -3,7 +3,6 @@
 scripts/test/access/e2e-docker.sh
 scripts/test/ansible-os/run.sh
 scripts/test/bridge-policy/e2e-docker.sh
-scripts/test/bridge-selection/run.sh
 scripts/test/compose-control/smoke-docker.sh
 scripts/test/funnel-tls/e2e-docker.sh
 scripts/test/gateway-controller/e2e-kind.sh
@@ -15,7 +14,6 @@ scripts/test/k8s-connector/e2e-kind.sh
 scripts/test/oidc/e2e-docker.sh
 scripts/test/policy-apply/e2e-docker.sh
 scripts/test/route-approval/e2e-docker.sh
-scripts/test/route-provisioner/run.sh
 scripts/test/serve/e2e-acme-docker.sh
 scripts/test/serve/e2e-docker.sh
 scripts/test/ssh-ca/e2e-docker.sh

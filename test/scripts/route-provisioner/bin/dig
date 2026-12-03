@@ -1,0 +1,8 @@
+#!/bin/bash
+# Fake dig for route-provisioner.bats: A queries answer from $T_DNS ("host ip"); cymru TXT queries map every address
+# to AS64500, except 203.0.113.20 to AS64501 when $T_ASN_SPLIT is set.
+if [[ "$2" == "TXT" ]]; then
+  if [[ -n "${T_ASN_SPLIT:-}" && "$3" == 20.113.0.203.* ]]; then echo '"64501 | x | ZZ | t | d"'; else echo '"64500 | 192.0.2.0/24 | ZZ | test | 2000-01-01"'; fi
+  exit 0
+fi
+awk -v h="$3" '$1 == h {print $2}' "$T_DNS"

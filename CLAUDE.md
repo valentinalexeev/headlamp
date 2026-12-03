@@ -618,7 +618,7 @@ vars_plugins_enabled = host_group_vars, community.sops.sops
   `route_asns`.
 - The role publishes hosts in `route_hosts` and `route_hosts_direct` only if this node can open a TCP
   connection to them. `route_verify_reachability` controls this (default on). The ports, timeout and attempts are `route_probe_*`.
-  A service that filters the address range of the node is therefore not advertised. Test: `bash scripts/test/route-provisioner/run.sh`.
+  A service that filters the address range of the node is therefore not advertised. Test: `make test-route-provisioner`.
 - Run from `ansible/` with `SOPS_AGE_KEY` set:
   `ansible-playbook site.yml --extra-vars tailscale_version=<x.y.z>`. Add `--check --diff` first.
 

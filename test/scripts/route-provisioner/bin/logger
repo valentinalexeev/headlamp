@@ -1,0 +1,3 @@
+#!/bin/bash
+# Fake logger for route-provisioner.bats.
+exit 0

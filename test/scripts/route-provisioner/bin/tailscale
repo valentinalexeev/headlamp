@@ -1,0 +1,3 @@
+#!/bin/bash
+# Fake tailscale for route-provisioner.bats: records the routes it is told to advertise in $T_ADV.
+for a in "$@"; do case "$a" in --advertise-routes=*) echo "${a#*=}" > "$T_ADV" ;; esac; done

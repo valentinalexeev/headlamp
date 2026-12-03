@@ -1,0 +1,17 @@
+#!/bin/sh
+# Fake curl for bridge-selection.bats: writes $T/export.body to -o and prints $T/export.status; $T/fail makes it fail;
+# logs the URL to $T/calls.
+out=
+url=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out=$2; shift ;;
+    -w | -H | --max-time) shift ;;
+    http*) url=$1 ;;
+  esac
+  shift
+done
+echo "$url" >> "$T/calls"
+[ -e "$T/fail" ] && { echo "curl: (7) failed" >&2; exit 7; }
+cp "$T/export.body" "$out"
+cat "$T/export.status"

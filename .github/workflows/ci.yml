@@ -82,10 +82,14 @@ jobs:
         if: needs.scope.outputs.shell == 'true'
       - name: Lint and script tests
         if: needs.scope.outputs.shell == 'true'
+        # test-sh runs every bats file under test/scripts (ADR 0004), so a moved harness is in CI without a new target
+        # here. age is for the state-sync and enroll-backup tests. Tests whose tool is missing skip: the ansible role
+        # tests run in the ansible job (make test-ansible-roles), the tailguard image tests in images.yml.
         run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends age
           make lint
-          make test-tf-run test-check-denylist test-exit-node-state test-headscale-policy \
-            test-headscale-tag-node test-tasks-cli test-release
+          make test-sh test-headscale-policy test-headscale-tag-node test-tasks-cli
       - name: Skipped
         if: needs.scope.outputs.shell != 'true'
         run: echo "no shell, script or Makefile change"

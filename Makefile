@@ -1,7 +1,7 @@
 # Developer targets for the headlamp core repo. Site operations (terraform, ansible, deploys) live in
 # YOUR private repo: see examples/private-repo/ and CLAUDE.md.
 .PHONY: test-sh bats-init test-control-host-gcp test-exit-node-gcp test-gateway-controller test-gateway-controller-e2e test-ssh-ca test-ssh-ca-e2e test-fleet-run test-fleet-check test-tailguard check-compat test-check-compat test-fly-snapshot test-site-mk release-preflight check-feature-defaults test-feature-defaults hooks test-tf-run test-check-denylist test-exit-node-state test-exit-node-health test-headscale-policy test-headscale-policy-e2e test-bridge-policy-e2e test-policy-apply-e2e test-serve-e2e test-serve-acme-e2e test-tailnet-dns-e2e test-funnel-tls-e2e test-edge-ddns-e2e test-exit-node-key-e2e test-relogin-e2e test-pathcheck-e2e test-hysteria-e2e test-tailnet-access-e2e test-oidc-e2e test-ingress-agent test-ansible-roles test-ansible-os check-tailscale-pins test-tailscale-pins check-headscale-pin test-headscale-pin test-route-approval test-compose-control test-compose-env test-profile-clients test-control-host-aws test-runtime-config lint test-ssm-state-e2e test-ssm-state-vm-e2e \
-  test-tasks-cli test-bridge-selection test-task-runner test-node-control test-headscale-tag-node test-release test-manual-style check-manuals check-vendored
+  test-tasks-cli test-bridge-selection test-task-runner test-node-control test-headscale-tag-node test-release test-node-control-scripts test-manual-style check-manuals check-vendored
 
 hooks:
 	@git config core.hooksPath .githooks
@@ -13,7 +13,7 @@ test-check-denylist: bats-init
 	$(BATS) test/scripts/check-denylist.bats
 
 test-exit-node-state: bats-init
-	./scripts/test/exit-node-state/run_tests.sh
+	$(BATS) test/scripts/exit-node-state.bats
 	$(BATS) test/scripts/exit-node-health.bats
 	$(BATS) test/scripts/fleet-check.bats
 
@@ -105,8 +105,14 @@ test-route-approval:
 test-task-runner:
 	cd apps/task-runner && go vet ./... && go test -race -count=1 ./...
 
-test-release:
-	./scripts/test/release/run_tests.sh
+test-release: bats-init
+	$(BATS) test/scripts/release.bats
+
+# The node-control operator scripts (enroll-backup, profile-canary, measure-memory) with a fake fly, sops and HTTP
+# servers on 127.0.0.1. Needs age, jq and python3.
+test-node-control-scripts: bats-init
+	$(BATS) test/scripts/node-control-enroll-backup.bats test/scripts/node-control-measure-memory.bats \
+	  test/scripts/node-control-profile-canary.bats
 
 test-manual-style:
 	./scripts/test/manual-style/run_tests.sh
@@ -223,7 +229,7 @@ release-preflight:
 
 lint:
 	shellcheck -S warning -x scripts/*.sh \
-	  scripts/test/exit-node-state/run_tests.sh scripts/test/runtime-config/run_tests.sh scripts/test/headscale-policy/run.sh scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
+	  scripts/test/runtime-config/run_tests.sh scripts/test/headscale-policy/run.sh scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
 	  scripts/tasks.sh scripts/test/tasks/run.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
 	  scripts/headscale-tag-node.sh scripts/test/headscale-tag-node/run.sh scripts/test/bridge-selection/run.sh \
 	  .githooks/pre-commit .githooks/commit-msg \

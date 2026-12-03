@@ -1,0 +1,21 @@
+#!/bin/sh
+# Fake fly for node-control-enroll-backup.bats: `fly ssh console -a <app> -C "<cmd>"`. Records the command in
+# $FAKE_FLY_LOG and, for an import, the stdin it was given in $FAKE_FLY_STDIN. An export prints $FAKE_EXPORT, or fails
+# when FAKE_FLY_FAIL is set.
+cmd=
+while [ "$#" -gt 0 ]; do
+  [ "$1" = "-C" ] && cmd=$2
+  shift
+done
+printf '%s\n' "$cmd" >> "$FAKE_FLY_LOG"
+case $cmd in
+  *enroll-export*)
+    [ -z "${FAKE_FLY_FAIL:-}" ] || exit 1
+    cat "$FAKE_EXPORT"
+    ;;
+  *enroll-import*)
+    cat > "$FAKE_FLY_STDIN"
+    echo "imported 2 devices, 0 links, 1 approvals; verified"
+    ;;
+  *) exit 3 ;;
+esac

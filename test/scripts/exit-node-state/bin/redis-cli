@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Fake redis-cli for exit-node-state.bats: keeps "Redis" in files under $TESTTMP/redis/.
+# args: -u URL [--user NAME] --no-auth-warning [-x] CMD [key]; the password may only arrive as REDISCLI_AUTH
+echo "$*" >> "$TESTTMP/redis_calls.log"
+echo "${REDISCLI_AUTH-<unset>}" >> "$TESTTMP/redis_auth.log"
+x=0
+while [ $# -gt 0 ]; do
+  case "$1" in -u|--user) shift;; --no-auth-warning) ;; -x) x=1;; *) break;; esac
+  shift
+done
+cmd="$1"; key="${2:-}"; f="$TESTTMP/redis/${key//:/_}"
+[ -e "$TESTTMP/redis_slow" ] && sleep 3
+[ -e "$TESTTMP/redis_down" ] && { echo "Could not connect to Redis" >&2; exit 1; }
+case "$cmd" in
+  PING) if [ -f "$TESTTMP/ping_reply" ]; then cat "$TESTTMP/ping_reply"; else echo PONG; fi;;
+  EXISTS) if [ -f "$TESTTMP/exists_reply" ]; then cat "$TESTTMP/exists_reply"; elif [ -f "$f" ]; then echo 1; else echo 0; fi;;
+  GET) [ -f "$f" ] && cat "$f";;
+  SET) [ "$x" = 1 ] || exit 2; cat > "$f"; echo "$key" >> "$TESTTMP/redis/set.log"; echo OK;;
+  *) exit 2;;
+esac

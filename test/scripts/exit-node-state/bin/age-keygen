@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fake age-keygen -y: the "public key" is pub-<identity>; logs the mode and path of the identity file.
+[ "$1" = -y ] || exit 2
+ls -l "$2" | cut -c1-10 >> "$TESTTMP/idfile_mode.log"; echo "$2" >> "$TESTTMP/idfile_path.log"
+echo "pub-$(tr -d '\n' < "$2")"

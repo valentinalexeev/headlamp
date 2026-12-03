@@ -1,8 +1,5 @@
 # Hand-written test harnesses without `set -eu` yet (#368). Each one leaves this list when #382 moves it to
 # bats-core or Go (ADR 0004). Do not add a file: scripts/check-set-eu.sh refuses a new script without the flags.
-ansible/roles/ingress-agent/tests/preflight-check.sh
-ansible/roles/ingress-agent/tests/source-check.sh
-ansible/roles/ssh-ca/tests/render.sh
 scripts/test/access/e2e-docker.sh
 scripts/test/ansible-os/run.sh
 scripts/test/bridge-policy/e2e-docker.sh

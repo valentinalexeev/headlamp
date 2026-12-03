@@ -26,7 +26,8 @@ JSON
 }
 
 backup() { sh "$script" "$@"; }
-mode() { stat -f %Lp "$1" 2> /dev/null || stat -c %a "$1"; }
+# GNU stat first: on Linux, `stat -f` is the file system status and succeeds with another answer
+mode() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1"; }
 no_temp_files() { [ "$(find "$t" -maxdepth 1 -name '.enroll-backup.*' | wc -l | tr -d ' ')" = 0 ]; }
 
 @test "argument checks are usage errors (exit 2)" {

@@ -532,7 +532,7 @@ scripts/enroll-backup.sh restore <fly-app> backup.sops.json --sops [--force] # o
 
 `restore` decrypts the data and sends it into `node-control enroll-import -json -` in the machine (stdin through `fly ssh console -C`). That command checks the shape, and writes and verifies the copy. Without `--force`, a store that already holds data refuses.
 
-Run a backup after enrolment changes. It is a manual step until an automatic one exists. `sh scripts/test_enroll_backup.sh` tests the script against a fake `fly` (it needs real `age` and `jq`, and no network).
+Run a backup after enrolment changes. It is a manual step until an automatic one exists. `make test-node-control-scripts` tests the script against a fake `fly` (it needs real `age` and `jq`, and no network).
 
 ## Node discovery
 
@@ -1285,7 +1285,7 @@ To use the canary, do these steps:
 
 > **WARNING:** Give the secret as the environment variable `CANARY_SECRET` or as `-` (one line on stdin). An argument shows in `ps`, and `sh -x` would print it.
 
-A false `MISMATCH` is possible if the approved set of bridges changes between the two fetches. Run the script one more time before you act. It needs `curl` and `sha256sum` or `shasum`. `sh scripts/test_profile_canary.sh` tests it against local fakes.
+A false `MISMATCH` is possible if the approved set of bridges changes between the two fetches. Run the script one more time before you act. It needs `curl` and `sha256sum` or `shasum`. `make test-node-control-scripts` tests it against local fakes.
 
 The script only catches a bridge that serves the canary a different profile than all other clients. These bridges pass the check:
 
@@ -2909,4 +2909,4 @@ These scripts only read (see "Compromised bridge" for `profile-canary.sh`).
 - `scripts/parity.sh <python-url> <go-url>` fetches `/nodes.json`, `/status`, `/tailnet/status` and `/enroll/devices` from both apps. It normalises JSON with `jq -S` and prints a unified diff. It exits with 1 on any difference. It needs `curl` and `jq`.
 - `scripts/measure-memory.sh <fly-app> [seconds=300] [status-url]` samples the process RSS and `MemAvailable` every 10 s over `fly ssh console` while it requests `status-url`. It then prints min `MemAvailable`, max RSS and PASS/FAIL against these limits: `MemAvailable` above 20% of `MemTotal` and RSS below 205 MB. Run it on the trial app before cutover.
 
-`measure-memory.sh` finds the process by its executable (`/usr/local/bin/node-control`, through `scripts/probe.sh`). It requires exactly one match and prints the pid and `comm` in every sample. `sh scripts/test_measure_memory.sh` tests that logic and the argument checks without `fly`.
+`measure-memory.sh` finds the process by its executable (`/usr/local/bin/node-control`, through `scripts/probe.sh`). It requires exactly one match and prints the pid and `comm` in every sample. `make test-node-control-scripts` tests that logic and the argument checks without `fly`.

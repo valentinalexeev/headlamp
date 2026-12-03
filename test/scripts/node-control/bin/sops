@@ -1,0 +1,7 @@
+#!/bin/sh
+# Fake sops: -e wraps stdin in a JSON envelope with the payload base64-encoded; -d reads it back.
+printf '%s\n' "sops $*" >> "$FAKE_FLY_LOG"
+case $1 in
+  -d) jq -r '.data' "$2" | base64 -d ;;
+  -e) printf '{"sops":{"mock":true},"data":"%s"}\n' "$(base64 | tr -d '\n')" ;;
+esac

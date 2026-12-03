@@ -3,7 +3,7 @@ name: manuals
 on:
   pull_request:
     branches: [main, 'maint/**']
-    paths: ['**.md', 'scripts/check-manual-style.py', 'scripts/list-manuals.sh', '.github/workflows/manuals.yml']
+    paths: ['**.md', 'scripts/check-manual-style.py', 'scripts/list-manuals.sh', 'test/scripts/manual-style.bats', '.github/workflows/manuals.yml']
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,8 @@ jobs:
         with:
           fetch-depth: 0
       - name: Test the check
-        run: scripts/test/manual-style/run_tests.sh
+        # The make target, not a script path: the test moves to bats (#382) without a workflow change.
+        run: make test-manual-style
       - name: Check the changed manuals
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

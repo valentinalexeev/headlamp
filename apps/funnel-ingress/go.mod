@@ -3,8 +3,8 @@ module github.com/valentinalexeev/headlamp/apps/funnel-ingress
 go 1.27.4
 
 require (
-	github.com/alicebob/miniredis/v2 v2.40.0
-	github.com/redis/go-redis/v9 v9.24.0
+	github.com/alicebob/miniredis/v2 v2.41.0
+	github.com/redis/go-redis/v9 v9.24.1
 	tailscale.com v1.104.7
 )
 

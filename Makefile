@@ -54,8 +54,8 @@ test-runtime-config: bats-init
 
 # The console CLI clients: the policy client, and the bridge selection pull command (#314), which CI runs through this
 # target.
-test-headscale-policy: test-bridge-selection
-	sh scripts/test/headscale-policy/run.sh
+test-headscale-policy: test-bridge-selection bats-init
+	$(BATS) test/scripts/headscale-policy.bats
 
 test-bridge-selection: bats-init
 	$(BATS) test/scripts/bridge-selection.bats
@@ -233,7 +233,7 @@ release-preflight:
 
 lint:
 	shellcheck -S warning -x scripts/*.sh \
-	  scripts/test/headscale-policy/run.sh scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
+	  scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
 	  scripts/tasks.sh scripts/test/tasks/run.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
 	  scripts/headscale-tag-node.sh scripts/test/headscale-tag-node/run.sh \
 	  .githooks/pre-commit .githooks/commit-msg \

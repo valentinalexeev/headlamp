@@ -41,6 +41,72 @@ type Ingress struct {
 	// Group is an optional neutral label (#313). Bridges with a group make one urltest group
 	// each in a device profile, under one top-level group. "": no group.
 	Group string `json:"group,omitempty"`
+	// XHTTP is the bridge's XHTTP inbound behind an HTTP edge (#520). nil: the bridge has none.
+	XHTTP *XHTTP `json:"xhttp,omitempty"`
+}
+
+// XHTTP is what a client needs to reach a bridge's XHTTP inbound through the HTTP edge. Uploads always go as GET
+// requests with the data in the DataKey header (mode packet-up).
+type XHTTP struct {
+	EdgeHost         string `json:"edge_host"`
+	Path             string `json:"path"`
+	DataKey          string `json:"data_key"`
+	MaxEachPostBytes int    `json:"max_each_post_bytes"`
+	// Enc is the client half of the VLESS Encryption pair, from XHTTP_ENC_<NAME> (see xhttpVar). Never in
+	// config, info or fingerprint. Without it the profiles leave the XHTTP outbound out: the bridge refuses
+	// VLESS without encryption.
+	Enc string `json:"-"`
+}
+
+// Default XHTTP values, the same as the bridge's.
+const (
+	xhttpDataKey          = "X-Data"
+	xhttpMaxEachPostBytes = 12000
+)
+
+var (
+	xhttpPathRe = regexp.MustCompile(`^/[A-Za-z0-9]{16,64}$`)
+	xhttpKeyRe  = regexp.MustCompile(`^X-[A-Za-z0-9-]{1,40}$`)
+	xhttpEncRe  = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+)
+
+// xhttpVar is the variable that holds the client half of the VLESS Encryption pair of a bridge.
+func xhttpVar(name string) string {
+	return "XHTTP_ENC_" + strings.ToUpper(strings.ReplaceAll(name, "-", "_"))
+}
+
+// parseXHTTP reads the "xhttp" object of a bridge.
+func parseXHTTP(v json.RawMessage) (*XHTTP, error) {
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(v, &raw) != nil || raw == nil {
+		return nil, errors.New("xhttp must be an object")
+	}
+	for k := range raw {
+		if k != "edge_host" && k != "path" && k != "data_key" && k != "max_each_post_bytes" {
+			return nil, errors.New("xhttp has an unknown key")
+		}
+	}
+	x := &XHTTP{DataKey: xhttpDataKey, MaxEachPostBytes: xhttpMaxEachPostBytes}
+	var ok bool
+	if x.EdgeHost, ok = rawString(raw["edge_host"]); !ok || !validDNSName(x.EdgeHost) || !strings.Contains(x.EdgeHost, ".") {
+		return nil, errors.New("xhttp.edge_host must be a DNS name")
+	}
+	if x.Path, ok = rawString(raw["path"]); !ok || !xhttpPathRe.MatchString(x.Path) {
+		return nil, errors.New("xhttp.path must be / and 16-64 letters or digits")
+	}
+	if v, present := raw["data_key"]; present {
+		if x.DataKey, ok = rawString(v); !ok || !xhttpKeyRe.MatchString(x.DataKey) {
+			return nil, errors.New("xhttp.data_key must be an X- header name")
+		}
+	}
+	if v, present := raw["max_each_post_bytes"]; present {
+		n, err := parseIntLiteral(v)
+		if err != nil || n < 1000 || n > 24000 {
+			return nil, errors.New("xhttp.max_each_post_bytes must be an integer 1000-24000")
+		}
+		x.MaxEachPostBytes = n
+	}
+	return x, nil
 }
 
 // Tailnet access values of a bridge.
@@ -327,6 +393,13 @@ func parseIngress(i int, item json.RawMessage) (Ingress, error) {
 		}
 		in.Hy2Port = n
 	}
+	if v, present := raw["xhttp"]; present {
+		x, err := parseXHTTP(v)
+		if err != nil {
+			return fail("%s", err.Error())
+		}
+		in.XHTTP = x
+	}
 	if v, present := raw["tailnet_access"]; present {
 		if in.TailnetAccess, ok = rawString(v); !ok || !ValidTailnetMode(in.TailnetAccess) {
 			return fail("tailnet_access must be \"off\", \"all\" or \"grants\"")
@@ -348,7 +421,7 @@ func parseIngress(i int, item json.RawMessage) (Ingress, error) {
 var (
 	newShapeTopKeys = append(newShapeKeysBase, "clients", "urltest")
 	ingressKeys     = []string{"name", "host", "public_key", "short_id", "sni", "port", "agent_url",
-		"token_env", "uuids", "node", "intermittent", "hy2_port", "tailnet_access", "group"}
+		"token_env", "uuids", "node", "intermittent", "hy2_port", "tailnet_access", "group", "xhttp"}
 	keyNameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,40}$`)
 )
 
@@ -406,4 +479,9 @@ func validDNSName(s string) bool {
 		}
 	}
 	return true
+}
+
+// validXHTTPEnc reports whether s looks like the client half of a VLESS Encryption pair: 16-4096 safe characters.
+func validXHTTPEnc(s string) bool {
+	return len(s) >= 16 && len(s) <= 4096 && xhttpEncRe.MatchString(s)
 }

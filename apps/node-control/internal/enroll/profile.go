@@ -210,13 +210,47 @@ func outboundTag(cfg IngressConfig, mode string, i Ingress) string {
 // hy2Tag is the tag of one mode's Hysteria 2 outbound on one ingress (#110).
 func hy2Tag(mode string, i Ingress) string { return mode + "-" + i.Name + "-hy2" }
 
+// xhttpTag is the tag of one mode's XHTTP outbound on one ingress, through the HTTP edge (#520).
+func xhttpTag(mode string, i Ingress) string { return mode + "-" + i.Name + "-xhttp" }
+
+// hasXHTTP says whether the bridge's profiles get an XHTTP outbound: it has XHTTP and node-control has the client
+// half of its VLESS Encryption.
+func (i Ingress) hasXHTTP() bool { return i.XHTTP != nil && i.XHTTP.Enc != "" }
+
+// anyXHTTP says whether a profile gets XHTTP outbounds.
+func (c IngressConfig) anyXHTTP() bool {
+	for _, i := range c.Ingresses {
+		if i.hasXHTTP() {
+			return true
+		}
+	}
+	return false
+}
+
+// withoutXHTTP is the configuration for the formats that do not carry XHTTP (#520): sing-box (upstream has no
+// XHTTP), Stash and the link list (not every app on them reads it, and one unknown entry can break the whole
+// profile). Their profiles stay exactly as before.
+func (c IngressConfig) withoutXHTTP() IngressConfig {
+	if !c.anyXHTTP() {
+		return c
+	}
+	ings := make([]Ingress, len(c.Ingresses))
+	for k, i := range c.Ingresses {
+		i.XHTTP = nil
+		ings[k] = i
+	}
+	c.Ingresses = ings
+	return c
+}
+
 // grouped reports whether each mode is a urltest group: with several ingresses, or with any Hysteria 2
-// inbound (then one bridge offers two outbounds per mode, and the client keeps the one that works).
+// inbound (then one bridge offers two outbounds per mode, and the client keeps the one that works), or with
+// XHTTP.
 func (c IngressConfig) grouped() bool {
 	if !c.Single() {
 		return true
 	}
-	return c.Ingresses[0].Hy2Port != 0
+	return c.Ingresses[0].Hy2Port != 0 || c.Ingresses[0].hasXHTTP()
 }
 
 // members are the outbound tags of one mode: VLESS on every ingress, then Hysteria 2 where a bridge has it.
@@ -237,6 +271,7 @@ func RenderProfile(cfg IngressConfig, d Device) ([]byte, error) {
 	if err := checkModes(d); err != nil {
 		return nil, err
 	}
+	cfg = cfg.withoutXHTTP()
 	outbounds := []any{
 		obj{{"type", "selector"}, {"tag", "select"}, {"outbounds", strs(Modes)}, {"default", "auto"}},
 	}
@@ -305,6 +340,7 @@ func renderClash(cfg IngressConfig, d Device, stash bool) ([]byte, error) {
 	sniKey, authKey := "servername", "password"
 	if stash {
 		sniKey, authKey = "sni", "auth"
+		cfg = cfg.withoutXHTTP()
 	}
 	var proxies []any
 	for _, m := range Modes {
@@ -329,6 +365,9 @@ func renderClash(cfg IngressConfig, d Device, stash bool) ([]byte, error) {
 				}
 				proxies = append(proxies, p)
 			}
+			if i.hasXHTTP() {
+				proxies = append(proxies, clashXHTTP(m, i, uuid))
+			}
 		}
 	}
 	groups := []any{obj{{"name", "select"}, {"type", "select"}, {"proxies", strs(Modes)}}}
@@ -347,6 +386,22 @@ func renderClash(cfg IngressConfig, d Device, stash bool) ([]byte, error) {
 		}},
 	}
 	return encodeJSON(p, ", ", ": ", true), nil
+}
+
+// clashXHTTP is the mihomo proxy of one mode's XHTTP outbound on one bridge (#520): VLESS with VLESS Encryption,
+// over TLS to the HTTP edge, uploads by GET with the data in a header. No flow: Vision does not run over XHTTP.
+func clashXHTTP(mode string, i Ingress, uuid string) obj {
+	x := i.XHTTP
+	return obj{
+		{"name", xhttpTag(mode, i)}, {"type", "vless"}, {"server", x.EdgeHost}, {"port", 443}, {"uuid", uuid},
+		{"udp", true}, {"tls", true}, {"servername", x.EdgeHost}, {"alpn", []any{"h2"}},
+		{"client-fingerprint", "chrome"}, {"encryption", x.Enc}, {"network", "xhttp"},
+		{"xhttp-opts", obj{
+			{"path", x.Path}, {"host", x.EdgeHost}, {"mode", "packet-up"},
+			{"uplink-http-method", "GET"}, {"uplink-data-placement", "header"}, {"uplink-data-key", x.DataKey},
+			{"sc-max-each-post-bytes", x.MaxEachPostBytes},
+		}},
+	}
 }
 
 // encodeJSON writes v the way Python's json.dumps does for the given separators and ensure_ascii.
@@ -446,6 +501,7 @@ func RenderURIList(cfg IngressConfig, d Device) ([]byte, error) {
 	if err := checkModes(d); err != nil {
 		return nil, err
 	}
+	cfg = cfg.withoutXHTTP()
 	var lines []string
 	for _, m := range Modes {
 		for _, i := range cfg.Ingresses {

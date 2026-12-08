@@ -13,7 +13,7 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 W=$(mktemp -d); N=hlbk$$
 cleanup() { docker rm -f -v "$N-s3" "$N-hs" "$N-ls" >/dev/null 2>&1 || true; docker network rm "$N" >/dev/null 2>&1 || true; rm -rf "$W"; }
 trap cleanup EXIT
-HS=ghcr.io/juanfont/headscale:v0.29.7
+HS=ghcr.io/juanfont/headscale:v0.29.8
 LS=litestream/litestream:0.5.2
 CLI=amazon/aws-cli:2.27.0
 S3D=chrislusf/seaweedfs:3.97

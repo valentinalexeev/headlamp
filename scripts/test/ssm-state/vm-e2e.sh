@@ -9,7 +9,7 @@
 #   E2E_KEEP=1   keep the containers
 set -uo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 ls_image=${E2E_LOCALSTACK_IMAGE:-localstack/localstack:4}
 platform=${E2E_PLATFORM:-linux/amd64}
 tsv="$(tr -d '[:space:]' < "$root/TAILSCALE_VERSION")"

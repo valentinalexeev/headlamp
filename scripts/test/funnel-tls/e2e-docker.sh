@@ -8,7 +8,7 @@
 set -u
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 src="$root/examples/compose/control"
-hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 pebble_image=${E2E_PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble:2.7.0}
 domain=funnel.e2e.test
 

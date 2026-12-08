@@ -20,29 +20,86 @@ Traffic leaves from the bridge host. It does not use the exit node.
 
 ## Steps
 
-1. Put the values in `terraform/terraform.tfvars` (do not commit this file):
-   `path`, `edge_key`, `client_id`, `vless_decryption`, `vless_encryption`, and your two hostnames.
-2. Add the resources of your edge service to `terraform/main.tf`. Take the settings from `local.edge`.
-3. `terraform init && terraform apply`. The state then contains the secrets: protect it.
-4. On the bridge, write the server configuration and start it as a separate user:
+Do steps 1 to 4 on your workstation, in the `terraform` directory of this example.
+
+1. Put these values in `terraform.tfvars`: `edge_hostname`, `origin_hostname`, `path`, `edge_key`, `client_id`,
+   `vless_decryption` and `vless_encryption`.
+2. Add the resources of your edge service to `main.tf`. Take the settings from `local.edge`.
+
+   **WARNING:** The Terraform state contains the secrets. Protect the state. Do not commit it.
+
+3. Apply the configuration:
 
    ```sh
-   terraform output -raw xray_server_config > server.json   # copy to the bridge
-   systemd-run --unit=xray-xhttp -p DynamicUser=yes -p LoadCredential=c.json:/root/server.json \
-     -p Environment=XRAY_LOCATION_ASSET=/usr/local/share/xray \
+   terraform init && terraform apply
+   ```
+
+4. Write the server configuration and copy it to the bridge with the address rules:
+
+   ```sh
+   umask 077
+   terraform output -raw xray_server_config > server.json
+   scp server.json ../guard.nft root@<bridge>:/root/
+   ```
+
+Do steps 5 to 9 on the bridge, as root.
+
+5. Make a user for the extra Xray process:
+
+   ```sh
+   useradd --system --no-create-home --shell /usr/sbin/nologin xray-xhttp
+   ```
+
+   **WARNING:** Load the address rules before you start Xray. Without them, clients can reach the services of the
+   bridge. If your system resolver is not `127.0.0.53`, change it in `guard.nft`.
+
+6. Load the address rules:
+
+   ```sh
+   nft -f /root/guard.nft
+   ```
+
+7. Start Xray:
+
+   ```sh
+   systemd-run --unit=xray-xhttp -p User=xray-xhttp -p NoNewPrivileges=yes -p ProtectSystem=strict \
+     -p LoadCredential=c.json:/root/server.json -p Environment=XRAY_LOCATION_ASSET=/usr/local/share/xray \
      /bin/sh -c 'exec /usr/local/bin/xray run -c "$CREDENTIALS_DIRECTORY/c.json"'
    ```
 
-   The live `xray` unit has address limits. Give this unit the same `IPAddressDeny` list (see
-   `ansible/roles/reality-ingress/templates/xray.service.j2`), and allow your system resolver.
-5. Add `terraform output -raw caddy_snippet` to `/etc/caddy-ingress/Caddyfile`, before the last `handle`. Then
-   `systemctl restart caddy-ingress`.
-6. `terraform output -raw client_profile > profile.yaml` and import it into the client. An address check from the
-   client must show the address of the bridge.
+8. Add the output of `terraform output -raw caddy_snippet` to `/etc/caddy-ingress/Caddyfile`, before the last `handle`.
+
+   **CAUTION:** An error in the Caddyfile stops the fallback site of Reality. Validate the file before the restart.
+
+9. Validate the file, then restart Caddy:
+
+   ```sh
+   caddy validate --config /etc/caddy-ingress/Caddyfile --adapter caddyfile &&
+     systemctl restart caddy-ingress
+   ```
+
+10. On your workstation, write the client profile:
+
+    ```sh
+    umask 077
+    terraform output -raw client_profile > profile.yaml
+    ```
+
+11. Import `profile.yaml` into the client. An address check from the client must show the address of the bridge.
+
+A restart of the bridge stops the extra Xray and removes the address rules. To start again, do steps 6 and 7.
 
 ## Remove
 
-Delete the profile, the Caddy block, the unit and `server.json`, then `terraform destroy`.
+1. Delete the profile from the client.
+2. On the bridge, stop the extra Xray: `systemctl stop xray-xhttp`.
+3. Remove the block from the Caddyfile.
+4. Restart Caddy: `systemctl restart caddy-ingress`.
+5. Remove the address rules: `nft delete table inet xhttp_guard`.
+6. Remove the user: `userdel xray-xhttp`.
+7. Delete `/root/server.json` and `/root/guard.nft`.
+8. On your workstation, run `terraform destroy`.
+9. Delete `server.json` and `profile.yaml`.
 
 ## If it fails
 

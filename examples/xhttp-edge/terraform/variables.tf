@@ -1,13 +1,11 @@
 variable "edge_hostname" {
   description = "Public name that clients connect to. It points to the HTTP edge."
   type        = string
-  default     = "edge.example.com"
 }
 
 variable "origin_hostname" {
   description = "Public name of the bridge (reality-ingress ingress_host). The edge connects to it on 443."
   type        = string
-  default     = "bridge.example.com"
 }
 
 variable "path" {

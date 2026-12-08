@@ -1,0 +1,8 @@
+*.tfvars
+*.tfvars.json
+*.tfstate*
+.terraform/
+.terraform.lock.hcl
+server.json
+profile.yaml
+caddy.txt

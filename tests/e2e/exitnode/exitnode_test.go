@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const hsImage = "ghcr.io/juanfont/headscale:v0.29.7"
+const hsImage = "ghcr.io/juanfont/headscale:v0.29.8"
 
 type env struct {
 	t   *testing.T

@@ -11,13 +11,13 @@
 # #285: two more clients join with tag:dev-a and tag:dev-b. The test adds a zone, a record with rules per tag, and
 # CNAME, TXT and SRV records, then checks that each client gets the answer of its own rule from node-control (WhoIs on
 # the query source), that a record with rules stays out of the file, and that an unknown name in the zone is NXDOMAIN.
-#   E2E_HEADSCALE_IMAGE     default ghcr.io/juanfont/headscale:v0.29.7
+#   E2E_HEADSCALE_IMAGE     default ghcr.io/juanfont/headscale:v0.29.8
 #   E2E_TAILSCALE_IMAGE     default tailscale/tailscale:v1.104.4 (the client; needs curl, or apk to install it)
 #   E2E_NODE_CONTROL_IMAGE  a prebuilt node-control image; default: build one from apps/node-control
 #   E2E_KEEP=1              keep the containers on exit, for debugging
 set -u
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
 nc_image=${E2E_NODE_CONTROL_IMAGE:-}
 base=tailnet.e2e.test

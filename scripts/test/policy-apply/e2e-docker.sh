@@ -1,11 +1,11 @@
 #!/bin/sh
 # On-demand e2e test of examples/compose/control/scripts/policy-apply.sh (#261) with a real headscale in compose.
 #   sh scripts/test/policy-apply/e2e-docker.sh      (make test-policy-apply-e2e)
-#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.7
+#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.8
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 skip() { echo "SKIP: $*"; exit 0; }
 command -v docker >/dev/null 2>&1 || skip "docker is not available"
 docker compose version >/dev/null 2>&1 || skip "docker compose is not available"

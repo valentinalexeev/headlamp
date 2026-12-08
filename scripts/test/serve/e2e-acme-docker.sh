@@ -9,13 +9,13 @@
 # two funnel-sidecars in serve mode, and a tailscale client. The test checks that node-control gets a wildcard
 # certificate through DNS-01, that the sidecars serve it, and that the client sees a chain to the Pebble root on the
 # serve names, with no serve CA installed.
-#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.7
+#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.8
 #   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.104.4
 #   E2E_PEBBLE_IMAGE     default ghcr.io/letsencrypt/pebble:2.7.0
 #   E2E_KEEP=1           keep the containers on exit, for debugging
 set -u
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
 pebble_image=${E2E_PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble:2.7.0}
 base=tailnet.e2e.test

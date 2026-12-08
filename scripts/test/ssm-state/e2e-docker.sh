@@ -8,12 +8,12 @@
 # id, given name and IPv4, and that the state parameter is a SecureString. A third client with a plain file state and
 # the same reusable key shows the old behaviour: a second node.
 #
-#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.7
+#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.8
 #   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.104.4
 #   E2E_LOCALSTACK_IMAGE default localstack/localstack:4
 #   E2E_KEEP=1           keep the containers
 set -uo pipefail
-hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
 ls_image=${E2E_LOCALSTACK_IMAGE:-localstack/localstack:4}
 

@@ -1,11 +1,11 @@
 #!/bin/sh
 # On-demand end-to-end test of `headscale-policy.sh bootstrap` against a real headscale container. Not part of the unit
 # tests (make test-headscale-policy); run it with `make test-headscale-policy-e2e`. Needs docker, curl and jq.
-#   E2E_HEADSCALE_IMAGE  image to run, default ghcr.io/juanfont/headscale:v0.29.7
+#   E2E_HEADSCALE_IMAGE  image to run, default ghcr.io/juanfont/headscale:v0.29.8
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 cli="$here/../../headscale-policy.sh"
-image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 
 skip() { echo "SKIP: $*"; exit 0; }
 command -v docker >/dev/null 2>&1 || skip "docker is not available"

@@ -380,7 +380,7 @@ func (f *fakeHeadscale) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "GET /api/v1/node":
 		reply(200, map[string]any{"nodes": f.nodes})
 	case "GET /version":
-		reply(http.StatusOK, map[string]any{"version": "v0.29.7", "commit": "demo"})
+		reply(http.StatusOK, map[string]any{"version": "v0.29.8", "commit": "demo"})
 	case "GET /api/v1/policy":
 		reply(200, map[string]any{"policy": f.policy, "updatedAt": f.updatedAt.Format(time.RFC3339Nano)})
 	case "PUT /api/v1/policy":

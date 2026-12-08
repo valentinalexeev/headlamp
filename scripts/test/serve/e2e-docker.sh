@@ -7,12 +7,12 @@
 # and a tailscale client. An admin creates an exact service and a wildcard service through the API; each sidecar
 # joins with its service's key and names nothing. From the client the test checks that the names resolve to the
 # sidecars and that HTTPS verifies against the serve CA and reaches the right backend.
-#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.7
+#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.8
 #   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.104.4
 #   E2E_KEEP=1           keep the containers on exit, for debugging
 set -u
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
 base=tailnet.e2e.test
 zone=svc.e2e.example

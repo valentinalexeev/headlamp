@@ -3,7 +3,7 @@
 # no shell, so run commands with `flyctl ssh console -C "headscale ..."` or `docker exec <ctr> headscale ...`.
 # Routes are approved by the policy (autoApprovers in acl.json), so the image needs no API key and no scripts.
 # HEADSCALE_VERSION must equal the HEADSCALE_VERSION file (scripts/check-headscale-pin.sh).
-ARG HEADSCALE_VERSION=v0.29.7
+ARG HEADSCALE_VERSION=v0.29.8
 FROM ghcr.io/juanfont/headscale:${HEADSCALE_VERSION}
 
 COPY ./headscale.yaml /etc/headscale/config.yaml

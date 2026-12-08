@@ -7,12 +7,12 @@
 #   - without the autogroup:internet rule the same request fails (the fault of #259);
 #   - node-control (tag:node-control) reaches the bridge agent port, and an exit node does not.
 #
-#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.7
+#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.8
 #   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.104.4
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
 policy="$root/examples/compose/control/config/acl.json"
 

@@ -6,13 +6,13 @@
 # second user. The owner grants viewer to the second user on the Access page API. The second user can then read the
 # nodes but gets 403 on start, and loses access when the grant is removed, with no restart. The test also checks that
 # the second user cannot grant itself, and that the file owner survives an empty import.
-#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.7
+#   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.8
 #   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.104.4
 #   E2E_KEEP=1           keep the containers on exit, for debugging
 # shellcheck disable=SC2015 # ok() always succeeds, so A && ok || nok is safe
 set -u
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.7}
+hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
 ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
 
 skip() { echo "SKIP: $*"; exit 0; }

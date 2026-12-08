@@ -22,4 +22,3 @@ scripts/test/ssm-state/vm-e2e.sh
 scripts/test/tailnet-access/e2e-docker.sh
 scripts/test/tailnet-access/grants-e2e.sh
 scripts/test/tailnet-dns/e2e-docker.sh
-scripts/test/tasks/run.sh

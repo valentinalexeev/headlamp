@@ -1,0 +1,68 @@
+#!/bin/sh
+# Fake curl for tasks.bats: a tiny stateful node-control. State is $FIX/state.json = {config, scripts, secrets:[names]}.
+# Overrides: $FIX/force.<METHOD>_<key>.{status,body} answers instead; $FIX/noapply makes the real PUT /tasks/config a no-op.
+# Every call logs "METHOD /path" and its argv, and scans $TMPDIR for the canary (a secret on disk during the run is a leak).
+printf '%s\n' "$@" >> "$ARGV"
+printf '%s\n' "$1" >> "$FIRSTARG"
+method=GET; out=; body=; url=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method=$2; shift ;;
+    -o) out=$2; shift ;;
+    -w|-H|--max-time) shift ;;
+    --data-binary) body=${2#@}; shift ;;
+    http*) url=$1 ;;
+  esac
+  shift
+done
+path=${url#*://}; path=/${path#*/}
+echo "$method $path" >> "$CALLS"
+if grep -rq -e "$CANARY" "$TMPDIR" 2>/dev/null; then echo "curl $method $path" >> "$LEAK"; fi
+[ -e "$FIX/unreachable" ] && { echo "curl: (7) failed to connect" >&2; exit 7; }
+[ -f "$FIX/state.json" ] || echo '{"config":null,"scripts":{},"secrets":[]}' > "$FIX/state.json"
+reply() { # STATUS [BODY-FILE]
+  [ -n "$out" ] && { if [ -n "${2:-}" ]; then cp "$2" "$out"; else : > "$out"; fi; }
+  printf '%s' "$1"; exit 0
+}
+key=$(printf '%s' "${method}_${path#/}" | sed 's/?.*//' | tr / _)
+# force.KEY.transport: the request is read, then curl fails as on a timeout (the server may have processed it)
+if [ -e "$FIX/force.$key.transport" ]; then cat > /dev/null; echo "curl: (28) operation timed out" >&2; exit 28; fi
+if [ -e "$FIX/force.$key.status" ]; then reply "$(cat "$FIX/force.$key.status")" "$FIX/force.$key.body"; fi
+r="$FIX/reply.json"
+case "$method ${path%%\?*}" in
+  "GET /tasks/config")
+    if [ "$(jq '.config' "$FIX/state.json")" = null ]; then echo '{"error":"no config"}' > "$r"; reply 404 "$r"; fi
+    jq '{config, scripts}' "$FIX/state.json" > "$r"; reply 200 "$r" ;;
+  "PUT /tasks/config")
+    dry=false; case "$path" in *dry_run=1*) dry=true ;; esac
+    if [ "$body" = - ]; then body="$FIX/stdin.body"; cat > "$body"; fi
+    jq -n --slurpfile b "$body" --slurpfile s "$FIX/state.json" --argjson dry "$dry" '
+      $b[0] as $b | $s[0] as $s
+      | ($b.config.tasks // {}) as $nt | ($s.config.tasks // {}) as $ot
+      | def d($n; $o): {added: ([$n|keys[] | select($o[.] == null)]),
+                        changed: ([$n|keys[] | select($o[.] != null and $o[.] != $n[.])]),
+                        removed: ([$o|keys[] | select($n[.] == null)])};
+      {problems: ([ $nt | to_entries[] | .key as $id | .value as $t
+          | (select($b.scripts[$t.script] == null) | "task \($id): script \($t.script) is missing"),
+            (($t.secrets // [])[] | select(. as $x | $s.secrets | index($x) | not)
+              | "task \($id): secret \(.) is not stored (push secrets first)") ])} as $p
+      | if ($p.problems | length) > 0 then {status: 422, body: {error: "invalid config", problems: $p.problems}}
+        else {status: 200, body: ({tasks: d($nt; $ot), scripts: d($b.scripts; $s.scripts), dry_run: $dry})} end' > "$FIX/result.json"
+    st=$(jq -r '.status' "$FIX/result.json"); jq '.body' "$FIX/result.json" > "$r"
+    if [ "$st" = 200 ] && [ "$dry" = false ] && [ ! -e "$FIX/noapply" ]; then
+      jq --slurpfile b "$body" '.config = $b[0].config | .scripts = $b[0].scripts' "$FIX/state.json" > "$FIX/state.new"
+      mv "$FIX/state.new" "$FIX/state.json"
+    fi
+    reply "$st" "$r" ;;
+  "PUT /tasks/secrets")
+    # the body is read from stdin only; just its names, sizes and checksum are kept
+    cat > "$FIX/secrets.in"
+    cksum < "$FIX/secrets.in" > "$FIX/secrets.cksum"
+    jq -c 'map_values(length)' "$FIX/secrets.in" > "$FIX/secrets.lengths" 2>/dev/null
+    rm -f "$FIX/secrets.in"
+    jq -n --slurpfile s "$FIX/state.json" --slurpfile l "$FIX/secrets.lengths" '{stored: ($l[0] | keys)}' > "$r"
+    jq --slurpfile l "$FIX/secrets.lengths" '.secrets = ((.secrets + ($l[0] | keys)) | unique)' "$FIX/state.json" > "$FIX/state.new"
+    mv "$FIX/state.new" "$FIX/state.json"
+    reply 200 "$r" ;;
+esac
+echo "curl: (7) no route for $method $path" >&2; exit 7

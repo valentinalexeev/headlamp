@@ -1,0 +1,9 @@
+#!/bin/sh
+# Fake sops for tasks.bats: prints the canned decrypted JSON ($SOPSOUT); records only its arguments.
+# $FIX/sops.fail.N makes the Nth call fail.
+printf 'sops %s\n' "$*" >> "$ARGV"
+echo sops >> "$CALLS"
+n=0; [ -f "$FIX/sops.count" ] && n=$(cat "$FIX/sops.count"); n=$((n + 1)); echo "$n" > "$FIX/sops.count"
+[ -e "$FIX/sops.fail.$n" ] && { echo "sops: failed to decrypt" >&2; exit 1; }
+if grep -rq -e "$CANARY" "$TMPDIR" 2>/dev/null; then echo "sops" >> "$LEAK"; fi
+cat "$SOPSOUT"

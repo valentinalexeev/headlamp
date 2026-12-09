@@ -3,8 +3,9 @@ issue: 520
 type: docs
 section: Added
 status: done
-title: Example of a manual XHTTP setup behind an HTTP edge
+title: Example for the HTTP edge in front of an XHTTP bridge
 ---
 ## Summary
 
-`examples/xhttp-edge/` describes a trial setup. The roles do not support XHTTP yet.
+`examples/xhttp-edge/` describes the edge for XHTTP: what it must do, a Terraform that renders its settings and
+the bridge variables from one set of values, and the errors you can see.

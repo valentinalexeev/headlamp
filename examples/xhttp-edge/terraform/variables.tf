@@ -1,5 +1,5 @@
 variable "edge_hostname" {
-  description = "Public name that clients connect to. It points to the HTTP edge."
+  description = "Public name that clients connect to. It points to the HTTP edge. The role's xhttp_edge_host."
   type        = string
 }
 
@@ -9,7 +9,7 @@ variable "origin_hostname" {
 }
 
 variable "path" {
-  description = "Random path of the XHTTP inbound, without slashes. Make it with: openssl rand -hex 12"
+  description = "Path of the XHTTP inbound, without slashes (the role's xhttp_path). Make it with: openssl rand -hex 12"
   type        = string
   sensitive   = true
 
@@ -20,7 +20,7 @@ variable "path" {
 }
 
 variable "edge_key" {
-  description = "Secret that the edge adds to each request to the origin. Make it with: openssl rand -hex 24"
+  description = "Secret that the edge adds to each request (the role's xhttp_edge_secret). Make it with: openssl rand -hex 24"
   type        = string
   sensitive   = true
 
@@ -30,37 +30,8 @@ variable "edge_key" {
   }
 }
 
-variable "client_id" {
-  description = "UUID of one test client. Make it with: xray uuid"
+variable "edge_header" {
+  description = "Header that carries edge_key (the role's xhttp_edge_header)."
   type        = string
-  sensitive   = true
-}
-
-variable "vless_decryption" {
-  description = "Server half of a VLESS Encryption pair, from: xray vlessenc"
-  type        = string
-  sensitive   = true
-}
-
-variable "vless_encryption" {
-  description = "Client half of the same pair."
-  type        = string
-  sensitive   = true
-}
-
-variable "upload_bytes_per_request" {
-  description = "scMaxEachPostBytes. Limited by the request header limit of the edge. Too high gives status 431."
-  type        = number
-  default     = 8000
-
-  validation {
-    condition     = var.upload_bytes_per_request >= 1000 && var.upload_bytes_per_request <= 12000
-    error_message = "upload_bytes_per_request must be 1000 to 12000."
-  }
-}
-
-variable "inbound_port" {
-  description = "Loopback port of the XHTTP inbound on the bridge."
-  type        = number
-  default     = 18443
+  default     = "X-Edge-Key"
 }

@@ -3,6 +3,4 @@
 *.tfstate*
 .terraform/
 .terraform.lock.hcl
-server.json
-profile.yaml
-caddy.txt
+bridge-vars.yml

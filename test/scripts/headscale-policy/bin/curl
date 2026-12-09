@@ -1,0 +1,36 @@
+#!/bin/sh
+# Fake curl for headscale-policy.bats: answers from $FIX/<METHOD>_<path with / as _>[.<nth call>].{status,body,fail};
+# logs "METHOD /path" to $CALLS and keeps the last request body as $FIX/lastbody.<key>.
+method=GET
+out=
+body=
+url=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method=$2; shift ;;
+    -o) out=$2; shift ;;
+    -w | -H | --max-time) shift ;;
+    --data-binary) body=${2#@}; shift ;;
+    http*) url=$1 ;;
+  esac
+  shift
+done
+path=${url#*://}
+path=/${path#*/}
+key=${method}_$(printf '%s' "${path#/}" | tr / _)
+n=0
+[ -f "$FIX/count.$key" ] && n=$(cat "$FIX/count.$key")
+n=$((n + 1))
+echo "$n" > "$FIX/count.$key"
+echo "$method $path" >> "$CALLS"
+[ -n "$body" ] && cp "$body" "$FIX/lastbody.$key"
+for f in "$key.$n" "$key"; do
+  if [ -e "$FIX/$f.fail" ]; then echo "curl: (7) failed to connect" >&2; exit 7; fi
+  if [ -e "$FIX/$f.status" ]; then
+    [ -n "$out" ] && cp "$FIX/$f.body" "$out"
+    printf '%s' "$(cat "$FIX/$f.status")"
+    exit 0
+  fi
+done
+echo "curl: (7) no fixture for $key" >&2
+exit 7

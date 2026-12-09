@@ -9,6 +9,15 @@ To upgrade more than one release, do the sections in order, from the oldest to t
 Each release has a section here before its tag (see [VERSIONING.md](VERSIONING.md)). A release with no site action
 says "No action required".
 
+## 0.22.1
+
+### headscale v0.29.8, so Tailscale 1.106 clients reach older peers (#515)
+
+- Deploy the new headscale image **before** any node or client gets Tailscale 1.106. Clients update on their own, so
+  do it now. Take a volume snapshot first, as for every headscale upgrade.
+- Until you can deploy this release, build headscale with `--build-arg HEADSCALE_VERSION=v0.29.8`, or keep every node
+  and client on Tailscale 1.104.
+
 ## 0.22.0
 
 ### tailguard joins as a tagged node with internet-only access (#390)

@@ -25,6 +25,7 @@ assert.deepStrictEqual(f.nodeState({ status: 'current', online: true }), ['ok', 
 assert.deepStrictEqual(f.nodeState({ status: 'older', online: true, tags: ['tag:relay'] }), ['crit', 'older than the pin']);
 assert.deepStrictEqual(f.nodeState({ status: 'older', online: false }), ['warn', 'older than the pin, offline']);
 assert.deepStrictEqual(f.nodeState({ status: 'ahead', online: true }), ['warn', 'ahead of the pin']);
+assert.deepStrictEqual(f.nodeState({ status: 'ahead', online: true, tags: ['tag:relay'] }), ['crit', 'ahead of the pin']);
 assert.deepStrictEqual(f.nodeState({ status: 'newer', online: true }), ['ok', 'newer than the pin']);
 assert.deepStrictEqual(f.bridgeSync({ active: true, online: false }), ['crit', 'offline']);
 assert.deepStrictEqual(f.bridgeSync({ active: true, online: true, sync: 'pending' }), ['crit', 'not in sync']);

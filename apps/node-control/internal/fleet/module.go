@@ -230,10 +230,15 @@ func (m *module) report(w http.ResponseWriter, req *http.Request) {
 				rep.problem(e.Name + ": tailscale " + e.Tailscale +
 					" is older than the pin " + rep.TailscalePin)
 			}
-			// Every node counts here: a personal device updates itself past the pin, and the pinned
-			// headscale is not tested with that release (#515, #528).
+			// The pinned headscale is not tested with a release ahead of the pin (#515,
+			// #528). A server (tagged node) there is a problem. A person's device updates
+			// itself, so it is only a note here and an Attention item.
 			if e.Status == statusAhead {
-				rep.problem(aheadText(e.Name, e.Tailscale, rep.TailscalePin))
+				if len(e.Tags) > 0 {
+					rep.problem(aheadText(e.Name, e.Tailscale, rep.TailscalePin))
+				} else {
+					rep.Notes = append(rep.Notes, aheadText(e.Name, e.Tailscale, rep.TailscalePin))
+				}
 			}
 			rep.Nodes = append(rep.Nodes, e)
 		}

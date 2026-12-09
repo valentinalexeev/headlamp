@@ -27,7 +27,7 @@
       case 'older': return [hl.arr(n.tags).length ? 'crit' : 'warn', 'older than the pin' + online];
       case 'newer': return ['ok', 'newer than the pin' + online];
       // #528: a newer minor release than the pin; the pinned headscale is not tested with it.
-      case 'ahead': return ['warn', 'ahead of the pin' + online];
+      case 'ahead': return [hl.arr(n.tags).length ? 'crit' : 'warn', 'ahead of the pin' + online];
       default: return ['off', 'unknown' + online];
     }
   }

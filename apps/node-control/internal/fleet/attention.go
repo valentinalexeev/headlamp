@@ -84,14 +84,33 @@ func (m *module) Attention(ctx context.Context, login string) (
 				"Run the task-runner role on it, or upgrade node-control.", "/fleet")
 		}
 	}
+	n := len(items)
+	// #528: a node ahead of the pin runs a tailscale release that the pinned headscale is not
+	// tested with.
+	ahead := m.aheadNodes(ctx)
+	for _, a := range ahead {
+		items = append(items, core.AttentionItem{
+			ID: "tailscale-ahead-" + a[0], Source: compatSource, Level: core.LevelWaiting,
+			AckKey: "tailscale-ahead-" + a[0] + "|" + a[1] + "|" + m.d.TailscalePin,
+			Title:  "Node " + a[0] + " runs a tailscale newer than the pin",
+			Detail: aheadText(a[0], a[1], m.d.TailscalePin) +
+				". Check the headscale release notes for this client, then move the tailscale " +
+				"and headscale pins.",
+			ActionLabel: "Open Fleet", ActionPath: "/fleet",
+		})
+	}
 	line := core.SystemLine{Name: "Fleet", Path: "/fleet", State: "ok",
 		Summary: "All parts compatible"}
-	if len(items) > 0 {
+	if n == 0 && len(ahead) > 0 {
+		line.State = "waiting"
+		line.Summary = fmt.Sprintf("%d %s ahead of the tailscale pin", len(ahead),
+			plural(len(ahead), "node", "nodes"))
+	}
+	if n > 0 {
 		line.State = "waiting"
 		if m.d.Strict {
 			line.State = "critical"
 		}
-		n := len(items)
 		line.Summary = fmt.Sprintf("%d incompatible %s", n, plural(n, "part", "parts"))
 		if m.d.Strict {
 			line.Summary = fmt.Sprintf("%d %s refused (COMPAT_STRICT)",

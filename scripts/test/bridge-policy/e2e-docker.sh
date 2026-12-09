@@ -8,12 +8,12 @@
 #   - node-control (tag:node-control) reaches the bridge agent port, and an exit node does not.
 #
 #   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.8
-#   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.104.4
+#   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.106.4
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
-ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
+ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.106.4}
 policy="$root/examples/compose/control/config/acl.json"
 
 skip() { echo "SKIP: $*"; exit 0; }

@@ -14,7 +14,7 @@ tsv=$(tr -d '[:space:]' < "$root/TAILSCALE_VERSION")
 ctl_img=${E2E_CONTROLLER_IMAGE:-hl-gateway-controller:e2e}
 sc_img=${E2E_SIDECAR_IMAGE:-hl-funnel-sidecar:e2e}
 srv_img=python:3.13-alpine
-cli_img=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
+cli_img=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.106.4}
 curl_img=curlimages/curl:8.11.1
 sfx=$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')
 cl="hlg-$sfx"; hs="hlg-hs-$sfx"; cli="hlg-client-$sfx"; T=$(mktemp -d)

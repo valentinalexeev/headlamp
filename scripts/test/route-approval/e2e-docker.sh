@@ -5,7 +5,7 @@
 set -u
 img=${1:-ghcr.io/juanfont/headscale:$(tr -d '[:space:]' < "$(dirname "$0")/../../../HEADSCALE_VERSION")}
 up=${2:-}
-ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
+ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.106.4}
 sfx=$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')
 oct=$(( $(od -An -N1 -tu1 /dev/urandom | tr -d ' ') % 200 + 20 ))
 net="hlra-$sfx"; lnet="hlra-lan-$sfx"; pub="11.$oct.3"; lan="172.29.$oct"

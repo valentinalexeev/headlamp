@@ -3,7 +3,7 @@
 # of this directory baked in (#391), and the peer agent (#393). docker-compose.yml runs all its services from this
 # image.
 #   docker build --build-arg TSVERSION=$(cat ../../TAILSCALE_VERSION) -t tailguard .
-ARG TSVERSION=1.104.7
+ARG TSVERSION=1.106.4
 
 FROM alpine:3.24 AS tailscale
 ARG TSVERSION

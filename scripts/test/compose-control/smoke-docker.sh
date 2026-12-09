@@ -108,7 +108,7 @@ for v in "ondemand|" "none|" "route53|github.com/caddy-dns/route53@v1.6.0" "goog
   if tmo 900 docker build -q --build-arg DNS_PLUGINS="$mods" -t "hl-compose-edge-$dns:local" "$src/caddy" >/dev/null 2>&1 && \
      docker run --rm -e HEADSCALE_DOMAIN=h.example.test -e ACME_EMAIL=a@example.test -e FUNNEL_DOMAIN=f.example.test \
        -e FUNNEL_DNS="$dns" -e GCP_PROJECT=demo-project -e RFC2136_KEY_NAME=k -e RFC2136_KEY_ALG=hmac-sha256 -e RFC2136_KEY=YQ== -e RFC2136_SERVER=192.0.2.1:53 \
-       -v "$src/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$src/caddy/dns:/etc/caddy/dns:ro" \
+       -v "$src/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$src/caddy/dns:/etc/caddy/dns:ro" -v "$src/caddy/ddns:/etc/caddy/ddns:ro" \
        -v "$src/caddy/tls:/etc/caddy/tls:ro" -v "$src/caddy/enroll-paths.caddy:/etc/caddy/enroll-paths.caddy:ro" \
        "hl-compose-edge-$dns:local" caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
     ok "the edge builds and validates with FUNNEL_DNS=$dns"
@@ -117,7 +117,7 @@ done
 # #423: the path check route on and off. Without PATHCHECK_BLOB_PATH, compose passes both values empty.
 for pc in "on|abc123" "|"; do
   if docker run --rm -e PATHCHECK="${pc%%|*}" -e PATHCHECK_BLOB_PATH="${pc#*|}" -e HEADSCALE_DOMAIN=h.example.test \
-       -e ACME_EMAIL=a@example.test -v "$src/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$src/caddy/dns:/etc/caddy/dns:ro" \
+       -e ACME_EMAIL=a@example.test -v "$src/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$src/caddy/dns:/etc/caddy/dns:ro" -v "$src/caddy/ddns:/etc/caddy/ddns:ro" \
        -v "$src/caddy/tls:/etc/caddy/tls:ro" -v "$src/caddy/enroll-paths.caddy:/etc/caddy/enroll-paths.caddy:ro" \
        hl-compose-edge-ondemand:local caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
     ok "the edge validates with PATHCHECK='${pc%%|*}'"

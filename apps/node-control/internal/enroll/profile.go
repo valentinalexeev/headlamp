@@ -213,8 +213,8 @@ func hy2Tag(mode string, i Ingress) string { return mode + "-" + i.Name + "-hy2"
 // xhttpTag is the tag of one mode's XHTTP outbound on one ingress, through the HTTP edge (#520).
 func xhttpTag(mode string, i Ingress) string { return mode + "-" + i.Name + "-xhttp" }
 
-// hasXHTTP says whether the bridge's profiles get an XHTTP outbound: it has XHTTP and node-control has the client
-// half of its VLESS Encryption.
+// hasXHTTP says whether the bridge's profiles get an XHTTP outbound: it has XHTTP and node-control
+// has the client half of its VLESS Encryption.
 func (i Ingress) hasXHTTP() bool { return i.XHTTP != nil && i.XHTTP.Enc != "" }
 
 // anyXHTTP says whether a profile gets XHTTP outbounds.
@@ -227,9 +227,9 @@ func (c IngressConfig) anyXHTTP() bool {
 	return false
 }
 
-// withoutXHTTP is the configuration for the formats that do not carry XHTTP (#520): sing-box (upstream has no
-// XHTTP), Stash and the link list (not every app on them reads it, and one unknown entry can break the whole
-// profile). Their profiles stay exactly as before.
+// withoutXHTTP is the configuration for the formats that do not carry XHTTP (#520): sing-box
+// (upstream has no XHTTP), Stash and the link list (not every app on them reads it, and one unknown
+// entry can break the whole profile). Their profiles stay exactly as before.
 func (c IngressConfig) withoutXHTTP() IngressConfig {
 	if !c.anyXHTTP() {
 		return c
@@ -243,9 +243,9 @@ func (c IngressConfig) withoutXHTTP() IngressConfig {
 	return c
 }
 
-// grouped reports whether each mode is a urltest group: with several ingresses, or with any Hysteria 2
-// inbound (then one bridge offers two outbounds per mode, and the client keeps the one that works), or with
-// XHTTP.
+// grouped reports whether each mode is a urltest group: with several ingresses, or with any
+// Hysteria 2 inbound (then one bridge offers two outbounds per mode, and the client keeps the one
+// that works), or with XHTTP.
 func (c IngressConfig) grouped() bool {
 	if !c.Single() {
 		return true
@@ -388,17 +388,20 @@ func renderClash(cfg IngressConfig, d Device, stash bool) ([]byte, error) {
 	return encodeJSON(p, ", ", ": ", true), nil
 }
 
-// clashXHTTP is the mihomo proxy of one mode's XHTTP outbound on one bridge (#520): VLESS with VLESS Encryption,
-// over TLS to the HTTP edge, uploads by GET with the data in a header. No flow: Vision does not run over XHTTP.
+// clashXHTTP is the mihomo proxy of one mode's XHTTP outbound on one bridge (#520): VLESS with
+// VLESS Encryption, over TLS to the HTTP edge, uploads by GET with the data in a header. No flow:
+// Vision does not run over XHTTP.
 func clashXHTTP(mode string, i Ingress, uuid string) obj {
 	x := i.XHTTP
 	return obj{
-		{"name", xhttpTag(mode, i)}, {"type", "vless"}, {"server", x.EdgeHost}, {"port", 443}, {"uuid", uuid},
+		{"name", xhttpTag(mode, i)}, {"type", "vless"}, {"server", x.EdgeHost}, {"port", 443},
+		{"uuid", uuid},
 		{"udp", true}, {"tls", true}, {"servername", x.EdgeHost}, {"alpn", []any{"h2"}},
 		{"client-fingerprint", "chrome"}, {"encryption", x.Enc}, {"network", "xhttp"},
 		{"xhttp-opts", obj{
 			{"path", x.Path}, {"host", x.EdgeHost}, {"mode", "packet-up"},
-			{"uplink-http-method", "GET"}, {"uplink-data-placement", "header"}, {"uplink-data-key", x.DataKey},
+			{"uplink-http-method", "GET"}, {"uplink-data-placement", "header"},
+			{"uplink-data-key", x.DataKey},
 			{"sc-max-each-post-bytes", x.MaxEachPostBytes},
 		}},
 	}

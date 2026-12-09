@@ -19,8 +19,8 @@ type Info struct {
 	// Hy2Port is the public UDP port of the Hysteria 2 inbound (#110), when the bridge has one. The Salamander
 	// password is a secret and is never here.
 	Hy2Port int `json:"hy2_port,omitempty"`
-	// XHTTP is the XHTTP inbound behind an HTTP edge (#520), when the bridge has one. The client half of VLESS
-	// Encryption and the edge's secret header are secrets and are never here.
+	// XHTTP is the XHTTP inbound behind an HTTP edge (#520), when the bridge has one. The client
+	// half of VLESS Encryption and the edge's secret header are secrets and are never here.
 	XHTTP *XHTTPInfo `json:"xhttp,omitempty"`
 	// Version is this agent's build (the repo VERSION plus the commit, or "dev") and Xray the
 	// version of its xray binary (#195). They are for the fleet view only: node-control does not
@@ -33,8 +33,8 @@ type Info struct {
 	API int `json:"api"`
 }
 
-// XHTTPInfo is what a client needs to reach the XHTTP inbound through the edge, apart from the secrets. Uploads
-// always go as GET requests with the data in the DataKey header (mode packet-up).
+// XHTTPInfo is what a client needs to reach the XHTTP inbound through the edge, apart from the
+// secrets. Uploads always go as GET requests with the data in the DataKey header (mode packet-up).
 type XHTTPInfo struct {
 	EdgeHost         string `json:"edge_host"`
 	Path             string `json:"path"`
@@ -129,7 +129,8 @@ func LoadInfo(getenv func(string) string) (*Info, error) {
 		XHTTP: xh, API: APIVersion}, nil
 }
 
-// loadXHTTP reads INGRESS_XHTTP_*. nil: the bridge has no XHTTP inbound (INGRESS_XHTTP_EDGE_HOST is empty).
+// loadXHTTP reads INGRESS_XHTTP_*. nil: the bridge has no XHTTP inbound (INGRESS_XHTTP_EDGE_HOST is
+// empty).
 func loadXHTTP(g func(string) string) (*XHTTPInfo, error) {
 	host := g("INGRESS_XHTTP_EDGE_HOST")
 	if host == "" {

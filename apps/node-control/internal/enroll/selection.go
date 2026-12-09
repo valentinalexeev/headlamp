@@ -215,9 +215,9 @@ func singBoxGroups(cfg IngressConfig) []any {
 // load-balance group; the top-level group over the groups stays url-test.
 func clashGroups(cfg IngressConfig) []any {
 	s := cfg.Selection
-	// With XHTTP (#520) each mode is a fallback group: the groups of the direct outbounds first, then the XHTTP
-	// outbounds. The edge path is slow for uploads, so the client uses it only when no direct path works, even
-	// when the edge answers faster.
+	// With XHTTP (#520) each mode is a fallback group: the groups of the direct outbounds first,
+	// then the XHTTP outbounds. The edge path is slow for uploads, so the client uses it only when
+	// no direct path works, even when the edge answers faster.
 	edge := cfg.anyXHTTP()
 	primary := func(m string) string {
 		if edge {
@@ -240,7 +240,8 @@ func clashGroups(cfg IngressConfig) []any {
 	var out []any
 	for _, m := range Modes {
 		if edge {
-			out = append(out, obj{{"name", m}, {"type", "fallback"}, {"proxies", strs([]string{primary(m), m + "#edge"})},
+			proxies := strs([]string{primary(m), m + "#edge"})
+			out = append(out, obj{{"name", m}, {"type", "fallback"}, {"proxies", proxies},
 				{"url", s.url()}, {"interval", s.intervalSeconds()}})
 			var xs []string
 			for _, i := range cfg.Ingresses {

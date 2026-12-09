@@ -241,9 +241,9 @@ func NewRegistry(rc RegistryConfig) (*Registry, error) {
 }
 
 // withHy2 adds the Salamander password of a bridge with a Hysteria 2 inbound, from HY2_OBFS_<NAME>.
-// Without the variable the profile offers Hysteria 2 without obfuscation. It also adds the client half of
-// VLESS Encryption of a bridge with XHTTP, from XHTTP_ENC_<NAME>. Without a valid value the profiles leave
-// XHTTP out.
+// Without the variable the profile offers Hysteria 2 without obfuscation. It also adds the client
+// half of VLESS Encryption of a bridge with XHTTP, from XHTTP_ENC_<NAME>. Without a valid value the
+// profiles leave XHTTP out.
 func (r *Registry) withHy2(ing Ingress) Ingress {
 	if ing.Hy2Port != 0 {
 		ing.Hy2Obfs = r.getenv(hy2Var(ing.Name))
@@ -667,7 +667,9 @@ func (r *Registry) fetchInfo(ctx context.Context, n headscale.Node, name, token 
 	return info, "", ""
 }
 
-var infoKeys = []string{"name", "host", "port", "sni", "public_key", "short_id", "hy2_port", "xhttp"}
+var infoKeys = []string{
+	"name", "host", "port", "sni", "public_key", "short_id", "hy2_port", "xhttp",
+}
 
 // parseInfo validates the published parameters with the rules of the configuration (only the six
 // published keys are read; an agent cannot choose its own URL, token variable or credential mode).
@@ -704,8 +706,9 @@ func parseInfo(node string, body []byte) (*infoResult, error) {
 }
 
 // fingerprint is the hex SHA-256 of the canonical JSON of the published parameters: the keys name,
-// host, port, sni, public_key, short_id in this order, then hy2_port only when set (#110) and xhttp only when set
-// (#520), so the fingerprint of a bridge without them is the one it always had. No whitespace.
+// host, port, sni, public_key, short_id in this order, then hy2_port only when set (#110) and xhttp
+// only when set (#520), so the fingerprint of a bridge without them is the one it always had. No
+// whitespace.
 func fingerprint(in Ingress) string {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)

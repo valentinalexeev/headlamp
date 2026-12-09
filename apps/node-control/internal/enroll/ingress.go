@@ -45,16 +45,16 @@ type Ingress struct {
 	XHTTP *XHTTP `json:"xhttp,omitempty"`
 }
 
-// XHTTP is what a client needs to reach a bridge's XHTTP inbound through the HTTP edge. Uploads always go as GET
-// requests with the data in the DataKey header (mode packet-up).
+// XHTTP is what a client needs to reach a bridge's XHTTP inbound through the HTTP edge. Uploads
+// always go as GET requests with the data in the DataKey header (mode packet-up).
 type XHTTP struct {
 	EdgeHost         string `json:"edge_host"`
 	Path             string `json:"path"`
 	DataKey          string `json:"data_key"`
 	MaxEachPostBytes int    `json:"max_each_post_bytes"`
-	// Enc is the client half of the VLESS Encryption pair, from XHTTP_ENC_<NAME> (see xhttpVar). Never in
-	// config, info or fingerprint. Without it the profiles leave the XHTTP outbound out: the bridge refuses
-	// VLESS without encryption.
+	// Enc is the client half of the VLESS Encryption pair, from XHTTP_ENC_<NAME> (see xhttpVar).
+	// Never in config, info or fingerprint. Without it the profiles leave the XHTTP outbound out:
+	// the bridge refuses VLESS without encryption.
 	Enc string `json:"-"`
 }
 
@@ -88,7 +88,8 @@ func parseXHTTP(v json.RawMessage) (*XHTTP, error) {
 	}
 	x := &XHTTP{DataKey: xhttpDataKey, MaxEachPostBytes: xhttpMaxEachPostBytes}
 	var ok bool
-	if x.EdgeHost, ok = rawString(raw["edge_host"]); !ok || !validDNSName(x.EdgeHost) || !strings.Contains(x.EdgeHost, ".") {
+	x.EdgeHost, ok = rawString(raw["edge_host"])
+	if !ok || !validDNSName(x.EdgeHost) || !strings.Contains(x.EdgeHost, ".") {
 		return nil, errors.New("xhttp.edge_host must be a DNS name")
 	}
 	if x.Path, ok = rawString(raw["path"]); !ok || !xhttpPathRe.MatchString(x.Path) {
@@ -421,7 +422,8 @@ func parseIngress(i int, item json.RawMessage) (Ingress, error) {
 var (
 	newShapeTopKeys = append(newShapeKeysBase, "clients", "urltest")
 	ingressKeys     = []string{"name", "host", "public_key", "short_id", "sni", "port", "agent_url",
-		"token_env", "uuids", "node", "intermittent", "hy2_port", "tailnet_access", "group", "xhttp"}
+		"token_env", "uuids", "node", "intermittent", "hy2_port", "tailnet_access", "group",
+		"xhttp"}
 	keyNameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,40}$`)
 )
 
@@ -481,7 +483,8 @@ func validDNSName(s string) bool {
 	return true
 }
 
-// validXHTTPEnc reports whether s looks like the client half of a VLESS Encryption pair: 16-4096 safe characters.
+// validXHTTPEnc reports whether s looks like the client half of a VLESS Encryption pair: 16-4096
+// safe characters.
 func validXHTTPEnc(s string) bool {
 	return len(s) >= 16 && len(s) <= 4096 && xhttpEncRe.MatchString(s)
 }

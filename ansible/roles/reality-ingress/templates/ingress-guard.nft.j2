@@ -6,6 +6,7 @@
 # Caddy front (plus port 53 of ingress_guard_resolvers); everything to loopback,
 # RFC1918, CGNAT/tailnet (100.64.0.0/10), link-local and IPv6 ULA/link-local is
 # dropped, even when a hostname resolved to such an address (DNS rebinding).
+# So is every address of this host itself (fib daddr type local).
 # Replies on connections xray ACCEPTED (clients, the stats API queried by the
 # root-run agent) are allowed by the conntrack rule; an xray-initiated
 # connection is never "established" unless its first packet passed.
@@ -37,6 +38,9 @@ table inet ingress_guard {
 {% endif %}
 		ip daddr { {{ ingress_guard_resolvers | join(', ') }} } udp dport 53 accept
 		ip daddr { {{ ingress_guard_resolvers | join(', ') }} } tcp dport 53 accept
+		# Any address configured on an interface of this host, IPv4 and IPv6: a client must not reach
+		# 0.0.0.0/:: listeners through the host's own public address (the kernel routes it over lo).
+		fib daddr type local drop
 		ip daddr { 0.0.0.0/8, 127.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } drop
 		# fc00::/7 also covers the tailnet range fd7a:115c:a1e0::/48 (listing
 		# both would be an overlapping-interval error in an anonymous set).

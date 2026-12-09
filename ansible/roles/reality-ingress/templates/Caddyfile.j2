@@ -4,6 +4,12 @@
 	http_port 80
 	https_port 8443
 	auto_https disable_redirects
+{% if xhttp_enabled | bool %}
+	# XHTTP (#520) carries uploads in request headers; the default limit cuts them off.
+	servers {
+		max_header_size 64KB
+	}
+{% endif %}
 	storage file_system {{ caddy_state_dir }}
 	# Runtime/ACME errors go to the journal; no access log is configured. The
 	# filter drops the logged request (its URI carries enrolment tokens).
@@ -40,6 +46,24 @@
 	# examples/compose/control imports. A release that adds a path changes only that file.
 	import {{ caddy_config_dir }}/enroll-paths.caddy
 
+{% if xhttp_enabled | bool %}
+	# XHTTP (#520): only requests from the HTTP edge, with the path and the edge's secret header, reach the
+	# loopback XHTTP inbound of xray. Streaming answers are not buffered.
+	@xhttp {
+		path /{{ xhttp_path }} /{{ xhttp_path }}/*
+		header {{ xhttp_edge_header }} {{ xhttp_edge_secret }}
+	}
+	handle @xhttp {
+		reverse_proxy http://{{ xhttp_listen }} {
+			header_up -{{ xhttp_edge_header }}
+			header_up -X-Forwarded-For
+			header_up -X-Forwarded-Proto
+			header_up -X-Forwarded-Host
+			flush_interval -1
+		}
+	}
+
+{% endif %}
 {% if enroll_self_service | bool %}
 	# Self-enrolment (#102): @self of enroll-paths.caddy.
 	handle @self {

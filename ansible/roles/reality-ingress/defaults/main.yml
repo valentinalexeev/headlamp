@@ -36,6 +36,31 @@ hy2_tls_dir: /etc/xray/tls
 # How often the certificate copy runs (systemd time span). Caddy renews about 30 days before expiry.
 hy2_cert_sync_interval: 6h
 
+# XHTTP inbound (#520), for clients that reach this bridge only through an HTTP edge (a reverse proxy or content
+# delivery network). Off by default. The edge connects to ingress_host:443 with TLS. Reality does not accept
+# that connection, so it falls through to the Caddy front, which passes the XHTTP path to xray on loopback.
+# There is no new public port.
+xhttp_enabled: false
+# Loopback address of the XHTTP inbound.
+xhttp_listen: 127.0.0.1:18443
+# Path of the inbound (REQUIRED when xhttp_enabled, vault): 16-64 letters or digits, `openssl rand -hex 12`.
+xhttp_path: ""
+# Header that the edge adds to each request to the origin, and its secret value (REQUIRED, vault, 32-128 letters
+# or digits, `openssl rand -hex 24`). Caddy passes only requests that carry it. Never in a client profile.
+xhttp_edge_header: X-Edge-Key
+xhttp_edge_secret: ""
+# Server half of a VLESS Encryption pair (REQUIRED, vault), from `xray vlessenc`. The edge ends the TLS session,
+# so this layer keeps the traffic private from the edge. node-control needs the client half in
+# XHTTP_ENC_<NAME>.
+xhttp_decryption: ""
+# Public name that clients connect to: the edge (REQUIRED when xhttp_enabled). It goes to the agent's /v1/info.
+xhttp_edge_host: ""
+# Upload bytes per request. Uploads go as GET requests with the data in a header, because many edges refuse
+# POST. The edge's limit on request headers bounds this value: too high gives status 431.
+xhttp_max_each_post_bytes: 12000
+# Request header the upload data travels in.
+xhttp_data_key: X-Data
+
 # Binaries and geodata come from the official images, pinned by digest (#182). The control host pulls only the
 # needed files from the registry with files/oci-extract.py (Python standard library; no docker, skopeo or crane).
 # The digest names an image index; the manifest of the node architecture is used (amd64 for x86_64, arm64 for

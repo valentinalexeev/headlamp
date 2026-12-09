@@ -1,7 +1,7 @@
 # Developer targets for the headlamp core repo. Site operations (terraform, ansible, deploys) live in
 # YOUR private repo: see examples/private-repo/ and CLAUDE.md.
-.PHONY: test-sh bats-init test-control-host-gcp test-exit-node-gcp test-gateway-controller test-gateway-controller-e2e test-ssh-ca test-ssh-ca-e2e test-fleet-run test-fleet-check test-tailguard check-compat test-check-compat test-fly-snapshot test-site-mk release-preflight check-feature-defaults test-feature-defaults hooks test-tf-run test-check-denylist test-exit-node-state test-exit-node-health test-headscale-policy test-headscale-policy-e2e test-bridge-policy-e2e test-policy-apply-e2e test-serve-e2e test-serve-acme-e2e test-tailnet-dns-e2e test-funnel-tls-e2e test-edge-ddns-e2e test-exit-node-key-e2e test-relogin-e2e test-pathcheck-e2e test-hysteria-e2e test-tailnet-access-e2e test-oidc-e2e test-ingress-agent test-ansible-roles test-ansible-os check-tailscale-pins test-tailscale-pins check-headscale-pin test-headscale-pin test-route-approval test-compose-control test-compose-env test-profile-clients test-control-host-aws test-runtime-config lint test-ssm-state-e2e test-ssm-state-vm-e2e \
-  test-tasks-cli test-bridge-selection test-task-runner test-node-control test-headscale-tag-node test-release test-node-control-scripts test-route-provisioner test-manual-style check-manuals check-vendored
+.PHONY: test-sh bats-init test-control-host-gcp test-exit-node-gcp test-gateway-controller test-gateway-controller-e2e test-ssh-ca test-ssh-ca-e2e test-fleet-run test-fleet-check test-tailguard check-compat test-check-compat test-fly-snapshot test-site-mk release-preflight check-feature-defaults test-feature-defaults hooks test-tf-run test-check-denylist test-exit-node-state test-exit-node-health test-headscale-policy test-headscale-policy-e2e test-bridge-policy-e2e test-policy-apply-e2e test-serve-e2e test-serve-acme-e2e test-tailnet-dns-e2e test-tailnet-dns-go-e2e test-funnel-tls-e2e test-edge-ddns-e2e test-exit-node-key-e2e test-relogin-e2e test-pathcheck-e2e test-hysteria-e2e test-tailnet-access-e2e test-oidc-e2e test-ingress-agent test-ansible-roles test-ansible-os check-tailscale-pins test-tailscale-pins check-headscale-pin test-headscale-pin test-route-approval test-compose-control test-compose-env test-profile-clients test-control-host-aws test-runtime-config lint test-ssm-state-e2e test-ssm-state-vm-e2e \
+  test-tasks-cli test-bridge-selection test-task-runner test-node-control test-headscale-tag-node test-release test-node-control-scripts test-route-provisioner test-selectel-wrapper test-manual-style check-manuals check-vendored
 
 hooks:
 	@git config core.hooksPath .githooks
@@ -54,8 +54,8 @@ test-runtime-config: bats-init
 
 # The console CLI clients: the policy client, and the bridge selection pull command (#314), which CI runs through this
 # target.
-test-headscale-policy: test-bridge-selection
-	sh scripts/test/headscale-policy/run.sh
+test-headscale-policy: test-bridge-selection bats-init
+	$(BATS) test/scripts/headscale-policy.bats
 
 test-bridge-selection: bats-init
 	$(BATS) test/scripts/bridge-selection.bats
@@ -64,11 +64,16 @@ test-bridge-selection: bats-init
 test-route-provisioner: bats-init
 	$(BATS) test/scripts/route-provisioner.bats
 
-test-headscale-tag-node:
-	sh scripts/test/headscale-tag-node/run.sh
+# The exit-node-vm/selectel wrapper keeps the state of the old module (moved blocks), with terraform test and its
+# mock provider. Needs terraform and the provider registry.
+test-selectel-wrapper: bats-init
+	SELECTEL_WRAPPER_TF=1 $(BATS) test/scripts/selectel-wrapper.bats
 
-test-tasks-cli:
-	sh scripts/test/tasks/run.sh
+test-headscale-tag-node: bats-init
+	$(BATS) test/scripts/headscale-tag-node.bats
+
+test-tasks-cli: bats-init
+	$(BATS) test/scripts/tasks.bats
 
 test-ingress-agent:
 	cd apps/ingress-agent && go vet ./... && go test -race -count=1 ./...
@@ -155,6 +160,10 @@ test-serve-acme-e2e:
 test-tailnet-dns-e2e:
 	sh scripts/test/tailnet-dns/e2e-docker.sh
 
+# The Go port of the same suite (ADR 0004, #382). The shell harness above stays until this one has run on CI.
+test-tailnet-dns-go-e2e:
+	cd tests/e2e && go test ./tailnetdns -count=1 -v -timeout 20m
+
 # On demand (#127): funnel on-demand certificates, the real edge with a test ACME server (Pebble) and funnel-ingress.
 test-funnel-tls-e2e:
 	sh scripts/test/funnel-tls/e2e-docker.sh
@@ -223,8 +232,8 @@ check-statestore-port:
 check-feature-defaults:
 	scripts/check-feature-defaults.sh
 
-test-feature-defaults:
-	bash scripts/test/feature-defaults/run.sh
+test-feature-defaults: bats-init
+	$(BATS) test/scripts/feature-defaults.bats
 
 # Before a tag (#192): every role in check mode, every image built, every example overlay built and its fly.toml
 # process commands started (also those of the previous release). REF=<tag or commit> (default HEAD), STEPS, OS.
@@ -233,11 +242,11 @@ release-preflight:
 
 lint:
 	shellcheck -S warning -x scripts/*.sh \
-	  scripts/test/headscale-policy/run.sh scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
-	  scripts/tasks.sh scripts/test/tasks/run.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
-	  scripts/headscale-tag-node.sh scripts/test/headscale-tag-node/run.sh \
+	  scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
+	  scripts/tasks.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
+	  scripts/headscale-tag-node.sh \
 	  .githooks/pre-commit .githooks/commit-msg \
-	  apps/tailguard/*.sh apps/headscale/*.sh scripts/test/feature-defaults/run.sh scripts/check-enroll-paths.sh scripts/smoke-test.sh \
+	  apps/tailguard/*.sh apps/headscale/*.sh scripts/check-enroll-paths.sh scripts/smoke-test.sh \
 	  scripts/fleet-check.sh scripts/check-set-eu.sh scripts/check-vendored.sh \
 	  scripts/check-compat.sh \
 	  scripts/ssh-cert-sign.sh scripts/test/ssh-ca/e2e-docker.sh

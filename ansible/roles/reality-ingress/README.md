@@ -124,6 +124,8 @@ Optional:
 - `nft_bin`
 - `ingress_agent_unit` (`ingress-agent`)
 - `hy2_enabled` (`true`), `hy2_listen_port` (`443`), `hy2_tls_dir` (`/etc/xray/tls`), `hy2_cert_sync_interval` (`6h`)
+- `xhttp_enabled` (`false`), `xhttp_listen` (`127.0.0.1:18443`), `xhttp_edge_header` (`X-Edge-Key`),
+  `xhttp_max_each_post_bytes` (`12000`), `xhttp_data_key` (`X-Data`). See [XHTTP behind an HTTP edge](#xhttp-behind-an-http-edge).
 
 See `defaults/main.yml`.
 
@@ -144,6 +146,48 @@ client uses the first one that works, so it uses VLESS Reality when a network bl
 - To turn it off, set `hy2_enabled: false`. The bridge then serves VLESS Reality only, as before.
 
 `make test-hysteria-e2e` runs the full flow in Docker: tailnet, exit node, bridge, enrolment and real clients.
+
+## XHTTP behind an HTTP edge
+
+The role can add an XHTTP inbound (`xhttp-in`) for clients that reach the bridge only through an HTTP edge (#520).
+The edge is a reverse proxy or a content delivery network. It is off by default.
+
+```
+client -> edge (TLS) -> ingress_host:443 -> Reality fallback -> Caddy -> xhttp-in on loopback
+```
+
+- **No new port.** Reality does not accept the edge's TLS connection, so the connection falls through to the Caddy
+  front. Caddy passes only the XHTTP path with the edge's secret header to xray. Other requests get 404.
+- **Same users.** The agent adds every credential to `xhttp-in` too. The modes, the blocks, the statistics and
+  revocation apply as on the other inbounds.
+- **Uploads by GET.** Many edges refuse POST. The client sends uploads as GET requests with the data in a header.
+  Thus uploads are slow: about 250 KB/s with the default `xhttp_max_each_post_bytes` of 12000.
+
+To turn it on, set these values:
+
+- `xhttp_enabled: true`.
+- `xhttp_edge_host`: the DNS name that clients connect to. It points to the edge.
+- `xhttp_path` (vault): 16 to 64 letters or digits. `openssl rand -hex 12` makes one.
+- `xhttp_edge_secret` (vault): 32 to 128 letters or digits. `openssl rand -hex 24` makes one.
+- `xhttp_decryption` (vault): the server half of a VLESS Encryption pair from `xray vlessenc`.
+
+Then give node-control the client half of the pair in `XHTTP_ENC_<NAME>`, for example `XHTTP_ENC_INGRESS_1`.
+
+Configure the edge as follows:
+
+- The origin is `ingress_host` on port 443 with HTTPS. The Host header and the server name are `ingress_host`.
+- The edge adds the header `xhttp_edge_header` with the value `xhttp_edge_secret` to each request.
+- Caching is off. The query string and the request headers go to the origin unchanged.
+- The edge allows GET, HEAD and OPTIONS.
+
+> **WARNING:** The edge ends the TLS session, so it can see the traffic of the VLESS layer. VLESS Encryption keeps
+> that layer private. Do not remove `xhttp_decryption`.
+
+The agent publishes `xhttp` in `/v1/info`, without the secrets. A bridge that adds XHTTP publishes a new
+fingerprint, so an operator must approve it again.
+
+If clients get status 431 through the edge, lower `xhttp_max_each_post_bytes`. The edge's limit on request headers
+sets the highest value that works.
 
 ## Several bridges and discovery
 

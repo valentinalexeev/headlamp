@@ -23,7 +23,11 @@ const (
 	// HY2Tag is the optional Hysteria 2 inbound (#110). When the base has it, every credential is a user there
 	// too: the uuid is the Hysteria auth and the label is the same, so routing rules and stats cover both.
 	HY2Tag = "hy2-in"
-	flow   = "xtls-rprx-vision"
+	// XHTTPTag is the optional XHTTP inbound (#520), on loopback behind the Caddy front, for
+	// clients that reach the bridge through an HTTP edge. When the base has it, every credential is
+	// a user there too, without a flow: Vision does not run over XHTTP.
+	XHTTPTag = "xhttp-in"
+	flow     = "xtls-rprx-vision"
 	// DNSTag is the routing inbound tag of xray's own DNS queries. Render routes it to
 	// via-exit, so the resolver of this host's network does not see the names clients visit.
 	DNSTag = "dns-internal"
@@ -95,6 +99,16 @@ func Render(base []byte, creds []Cred,
 		}
 		addClients(hy, func(c Cred) obj { return obj{"auth": c.UUID, "email": EmailFor(c.UUID)} }, creds)
 		tags = append(tags, HY2Tag)
+	}
+	if xh := find(XHTTPTag); xh != nil {
+		ss, _ := xh["streamSettings"].(obj)
+		if xh["protocol"] != "vless" || ss == nil || ss["network"] != "xhttp" {
+			return nil, fmt.Errorf("inbound %s must use the vless protocol over xhttp", XHTTPTag)
+		}
+		addClients(xh, func(c Cred) obj {
+			return obj{"id": c.UUID, "email": EmailFor(c.UUID)}
+		}, creds)
+		tags = append(tags, XHTTPTag)
 	}
 
 	// Domain destinations must resolve before the block rule.

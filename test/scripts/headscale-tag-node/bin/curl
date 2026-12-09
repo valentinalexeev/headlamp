@@ -1,0 +1,62 @@
+#!/bin/sh
+# Fake curl for headscale-tag-node.bats: a small headscale. State: $FIX/nodes.json (the "nodes" array as headscale
+# returns it). A node with a forcedTags field is a legacy node (SetTags replaces forcedTags); one with only `tags` is a
+# unified node (0.28+, SetTags replaces tags).
+# Flags: $FIX/unreachable (transport failure), $FIX/status (forced HTTP status for every call), $FIX/noop (POST answers
+# 200 but changes nothing), $FIX/snake (answer with snake_case field names). Every call logs "METHOD /path" to $CALLS,
+# its argv to $ARGV and its first argument to $FIRSTARG, checks the bearer key read from the -K - config on stdin
+# against $EXPECT_KEY, and scans $TMPDIR for $CANARY and $CANARY2 (a key on disk during the run is a leak, logged to
+# $LEAK).
+printf '%s\n' "$@" >> "$ARGV"
+printf '%s\n' "$1" >> "$FIRSTARG"
+method=GET
+out=
+body=
+url=
+cfg=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method=$2; shift ;;
+    -o) out=$2; shift ;;
+    -K) [ "$2" = - ] && cfg=1; shift ;;
+    -w | -H | --max-time | --connect-timeout) shift ;;
+    --data-binary) body=${2#@}; shift ;;
+    http*) url=$1 ;;
+  esac
+  shift
+done
+path=${url#*://}
+path=/${path#*/}
+echo "$method $path" >> "$CALLS"
+if grep -rq -e "$CANARY" -e "$CANARY2" "$TMPDIR" 2> /dev/null; then echo "curl $method $path" >> "$LEAK"; fi
+got=
+[ "$cfg" = 1 ] && got=$(sed -n 's/^header = "Authorization: Bearer \(.*\)"$/\1/p')
+reply() {
+  [ -n "$out" ] && printf '%s' "$2" > "$out"
+  printf '%s' "$1"
+  exit 0
+}
+[ -e "$FIX/unreachable" ] && { echo "curl: (7) failed to connect" >&2; exit 7; }
+[ -e "$FIX/status" ] && reply "$(cat "$FIX/status")" '{"message":"denied"}'
+[ "$got" = "$EXPECT_KEY" ] || reply 401 '{"message":"unauthorized"}'
+case "$method $path" in
+  "GET /api/v1/node")
+    if [ -e "$FIX/snake" ]; then
+      reply 200 "$(jq -c '{nodes: [.[] | {id, name, given_name: .givenName, forced_tags: .forcedTags, valid_tags: .validTags, invalid_tags: .invalidTags}]}' "$FIX/nodes.json")"
+    fi
+    reply 200 "$(jq -c '{nodes: .}' "$FIX/nodes.json")"
+    ;;
+  "POST /api/v1/node/"*"/tags")
+    id=${path#/api/v1/node/}
+    id=${id%/tags}
+    cp "$body" "$FIX/lastbody"
+    if [ ! -e "$FIX/noop" ]; then
+      # legacy nodes (with forcedTags) get their forced set replaced; unified nodes their tags
+      jq --arg id "$id" --slurpfile b "$body" 'map(if (.id | tostring) == $id then
+          (if has("forcedTags") then .forcedTags = $b[0].tags else .tags = $b[0].tags end) else . end)' \
+        "$FIX/nodes.json" > "$FIX/nodes.new" && mv "$FIX/nodes.new" "$FIX/nodes.json"
+    fi
+    reply 200 "$(jq -c --arg id "$id" '{node: (.[] | select((.id | tostring) == $id))}' "$FIX/nodes.json")"
+    ;;
+esac
+reply 404 '{"message":"not found"}'

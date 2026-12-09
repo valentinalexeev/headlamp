@@ -19,6 +19,9 @@ type Info struct {
 	// Hy2Port is the public UDP port of the Hysteria 2 inbound (#110), when the bridge has one. The Salamander
 	// password is a secret and is never here.
 	Hy2Port int `json:"hy2_port,omitempty"`
+	// XHTTP is the XHTTP inbound behind an HTTP edge (#520), when the bridge has one. The client
+	// half of VLESS Encryption and the edge's secret header are secrets and are never here.
+	XHTTP *XHTTPInfo `json:"xhttp,omitempty"`
 	// Version is this agent's build (the repo VERSION plus the commit, or "dev") and Xray the
 	// version of its xray binary (#195). They are for the fleet view only: node-control does not
 	// read them into the
@@ -28,6 +31,15 @@ type Info struct {
 	// API is the version of the agent API (#300): node-control checks it against its compatibility
 	// matrix. Raise it, and the range in node-control's compat.json, when the API changes.
 	API int `json:"api"`
+}
+
+// XHTTPInfo is what a client needs to reach the XHTTP inbound through the edge, apart from the
+// secrets. Uploads always go as GET requests with the data in the DataKey header (mode packet-up).
+type XHTTPInfo struct {
+	EdgeHost         string `json:"edge_host"`
+	Path             string `json:"path"`
+	DataKey          string `json:"data_key"`
+	MaxEachPostBytes int    `json:"max_each_post_bytes"`
 }
 
 // APIVersion is the agent API version this build speaks (#300).
@@ -40,6 +52,8 @@ func (e *InfoConfigError) Error() string { return e.Var + " is invalid" }
 
 var (
 	nameRE  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
+	xpathRE = regexp.MustCompile(`^/[A-Za-z0-9]{16,64}$`)
+	xkeyRE  = regexp.MustCompile(`^X-[A-Za-z0-9-]{1,40}$`)
 	labelRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 )
 
@@ -92,6 +106,10 @@ func LoadInfo(getenv func(string) string) (*Info, error) {
 			return nil, err
 		}
 	}
+	xh, err := loadXHTTP(g)
+	if err != nil {
+		return nil, err
+	}
 	for _, v := range []string{"INGRESS_PUBLIC_KEY", "INGRESS_SHORT_ID"} {
 		if x := g(v); x != "" && strings.ContainsAny(x, " \t\r\n\v\f") {
 			return nil, &InfoConfigError{v}
@@ -108,5 +126,37 @@ func LoadInfo(getenv func(string) string) (*Info, error) {
 	}
 	return &Info{Name: g("INGRESS_NAME"), Host: g("INGRESS_HOST"), Port: p, SNI: sni,
 		PublicKey: g("INGRESS_PUBLIC_KEY"), ShortID: g("INGRESS_SHORT_ID"), Hy2Port: hy2,
-		API: APIVersion}, nil
+		XHTTP: xh, API: APIVersion}, nil
+}
+
+// loadXHTTP reads INGRESS_XHTTP_*. nil: the bridge has no XHTTP inbound (INGRESS_XHTTP_EDGE_HOST is
+// empty).
+func loadXHTTP(g func(string) string) (*XHTTPInfo, error) {
+	host := g("INGRESS_XHTTP_EDGE_HOST")
+	if host == "" {
+		return nil, nil
+	}
+	if !dnsName(host) || !strings.Contains(host, ".") {
+		return nil, &InfoConfigError{"INGRESS_XHTTP_EDGE_HOST"}
+	}
+	path := g("INGRESS_XHTTP_PATH")
+	if !xpathRE.MatchString(path) {
+		return nil, &InfoConfigError{"INGRESS_XHTTP_PATH"}
+	}
+	key := g("INGRESS_XHTTP_DATA_KEY")
+	if key == "" {
+		key = "X-Data"
+	}
+	if !xkeyRE.MatchString(key) {
+		return nil, &InfoConfigError{"INGRESS_XHTTP_DATA_KEY"}
+	}
+	n := 12000
+	if raw := g("INGRESS_XHTTP_MAX_EACH_POST_BYTES"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1000 || v > 24000 || strings.TrimLeft(raw, "0123456789") != "" {
+			return nil, &InfoConfigError{"INGRESS_XHTTP_MAX_EACH_POST_BYTES"}
+		}
+		n = v
+	}
+	return &XHTTPInfo{EdgeHost: host, Path: path, DataKey: key, MaxEachPostBytes: n}, nil
 }

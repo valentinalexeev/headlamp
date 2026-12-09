@@ -15,7 +15,7 @@
 #   exit/auto -> the far web server sees the exit node.
 #   Private and tailnet destinations are refused on both protocols.
 #   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.8
-#   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.104.4
+#   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.106.4
 #   E2E_SINGBOX_IMAGE    default ghcr.io/sagernet/sing-box:v1.14.4
 #   E2E_MIHOMO_IMAGE     default metacubex/mihomo:v1.19.33
 #   E2E_XRAY_IMAGE       default: the pinned ghcr.io/xtls/xray-core image in Dockerfile.bridge
@@ -24,7 +24,7 @@ set -u
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 here="$root/scripts/test/hysteria"
 hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
-ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
+ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.106.4}
 sb_image=${E2E_SINGBOX_IMAGE:-ghcr.io/sagernet/sing-box:v1.14.4}
 mh_image=${E2E_MIHOMO_IMAGE:-metacubex/mihomo:v1.19.33}
 xray_image=${E2E_XRAY_IMAGE:-}

@@ -8,12 +8,12 @@
 #   - node-control (tag:node-control) reaches the bridge agent port, and an exit node does not.
 #
 #   E2E_HEADSCALE_IMAGE  default ghcr.io/juanfont/headscale:v0.29.8
-#   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.104.4
+#   E2E_TAILSCALE_IMAGE  default tailscale/tailscale:v1.106.4
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 hs_image=${E2E_HEADSCALE_IMAGE:-ghcr.io/juanfont/headscale:v0.29.8}
-ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
+ts_image=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.106.4}
 policy="$root/examples/compose/control/config/acl.json"
 
 skip() { echo "SKIP: $*"; exit 0; }
@@ -30,9 +30,9 @@ T=$(mktemp -d)
 sfx=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
 net="bp-e2e-$sfx"; far="bp-e2e-far-$sfx"
 hs="bp-e2e-hs-$sfx"; ex="bp-e2e-exit-$sfx"; br="bp-e2e-bridge-$sfx"; nc="bp-e2e-nc-$sfx"; web="bp-e2e-web-$sfx"
-adm="bp-e2e-admin-$sfx"
+adm="bp-e2e-admin-$sfx"; tg="bp-e2e-tailguard-$sfx"
 cleanup() {
-  for c in "$hs" "$ex" "$br" "$nc" "$web" "$adm"; do dk rm -f "$c" >/dev/null 2>&1; done
+  for c in "$hs" "$ex" "$br" "$nc" "$web" "$adm" "$tg"; do dk rm -f "$c" >/dev/null 2>&1; done
   dk network rm "$net" "$far" >/dev/null 2>&1; rm -rf "$T"
 }
 trap cleanup EXIT
@@ -98,7 +98,11 @@ aid=$(hsx users list -o json | jq -r '.[] | select(.name == "admin") | .id')
 admkey=$(hsx preauthkeys create -u "$aid" -e 1h -o json | jq -r .key)
 dk run -d --name "$adm" --network "$net" -e TS_AUTHKEY="$admkey" -e TS_USERSPACE=true -e TS_HOSTNAME=admin1 \
   -e TS_STATE_DIR=/var/lib/ts -e TS_EXTRA_ARGS="--login-server=http://$hs:8080" "$ts_image" >/dev/null || die "admin"
-for n in exit1 bridge1-socks node-control admin1; do wait_for 60 online "$n" || die "$n did not join"; done
+# A tailguard node (#390): the tests block of the policy names tag:tailguard, and `policy check` fails when a
+# source resolves to no node.
+dk run -d --name "$tg" --network "$net" -e TS_AUTHKEY="$(key tag:tailguard)" -e TS_USERSPACE=true -e TS_HOSTNAME=tailguard1 \
+  -e TS_STATE_DIR=/var/lib/ts -e TS_EXTRA_ARGS="--login-server=http://$hs:8080" "$ts_image" >/dev/null || die "tailguard"
+for n in exit1 bridge1-socks node-control admin1 tailguard1; do wait_for 60 online "$n" || die "$n did not join"; done
 # An exit node does not forward to a network it is attached to unless it also advertises it (as in the hysteria
 # e2e). "far" uses a public test range (TEST-NET-2), because autogroup:internet does not cover private addresses.
 dk exec "$ex" tailscale set --advertise-exit-node --advertise-routes=198.51.100.0/24 >/dev/null || die "exit routes"
@@ -140,7 +144,11 @@ i=0; while [ $i -lt 5 ] && ! reloaded; do dk kill -s HUP "$hs" >/dev/null || die
 reloaded || nok "headscale did not reload the policy after $i SIGHUP"
 # The exit node's packet filter for the bridge: with autogroup:internet it lists the public ranges (dozens of
 # prefixes), without it only tailnet addresses.
-internet_prefixes() { dk exec "$ex" tailscale debug netmap | jq '[.PacketFilterRules[].DstPorts[].IP | select(startswith("100.") or startswith("fd7a:") | not)] | length'; }
+# Only the rules with the bridge as a source count: tag:tailguard keeps its own autogroup:internet rule (#390).
+internet_prefixes() {
+  dk exec "$ex" tailscale debug netmap | jq --arg b "$br_ip" '[.PacketFilterRules[] | select((.SrcIPs // []) | index($b))
+    | .DstPorts[].IP | select(startswith("100.") or startswith("fd7a:") | not)] | length'
+}
 no_internet() { [ "$(internet_prefixes)" = 0 ]; }
 wait_for 30 no_internet || nok "the exit node did not get the new policy ($(internet_prefixes) internet prefixes)"
 # An open connection or a cached answer can last a moment after the filter changes: wait until it fails.

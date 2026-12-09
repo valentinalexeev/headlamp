@@ -1,5 +1,5 @@
 # Test image of one bridge for the Hysteria 2 e2e (#110): xray, the ingress agent and tailscaled in one container.
-ARG TAILSCALE_IMAGE=tailscale/tailscale:v1.104.4
+ARG TAILSCALE_IMAGE=tailscale/tailscale:v1.106.4
 # xray from the official image of the Xray project (multi-arch), not a zip from the GitHub release CDN (it gave HTTP 504
 # for hours on 2026-11-08). Same version as before.
 ARG XRAY_IMAGE=ghcr.io/xtls/xray-core:26.10.31@sha256:ceabeac03a89d991d2a247361825c1d1d2e9c91cd5dc010f298c7dc0c2f325c9

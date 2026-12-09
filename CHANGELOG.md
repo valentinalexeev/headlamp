@@ -2,6 +2,15 @@
 
 Notable changes, per [Keep a Changelog](https://keepachangelog.com). Versions follow [VERSIONING.md](VERSIONING.md).
 
+## 0.22.1 - 2026-12-08
+
+### Fixed
+
+- headscale (#515): **headscale v0.29.8, so Tailscale 1.106 clients reach older peers.** The headscale image now uses headscale v0.29.8 (was v0.29.7). With v0.29.7, Tailscale 1.106 clients could not reach
+  older peers. `tailscale ping` answered, but `tailscale ping --tsmp` and all traffic timed out. The server gave each
+  peer the capability version of the wrong node, so the client started a handshake the peer does not answer
+  (juanfont/headscale#3813). The e2e harnesses run v0.29.8 too.
+
 ## 0.22.0 - 2026-12-01
 
 ### Added

@@ -215,6 +215,16 @@ func singBoxGroups(cfg IngressConfig) []any {
 // load-balance group; the top-level group over the groups stays url-test.
 func clashGroups(cfg IngressConfig) []any {
 	s := cfg.Selection
+	// With XHTTP (#520) each mode is a fallback group: the groups of the direct outbounds first,
+	// then the XHTTP outbounds. The edge path is slow for uploads, so the client uses it only when
+	// no direct path works, even when the edge answers faster.
+	edge := cfg.anyXHTTP()
+	primary := func(m string) string {
+		if edge {
+			return m + "#direct"
+		}
+		return m
+	}
 	urltest := func(name string, proxies []string) obj {
 		return obj{{"name", name}, {"type", "url-test"}, {"proxies", strs(proxies)},
 			{"url", s.url()}, {"interval", s.intervalSeconds()}, {"tolerance", s.tolerance()}}
@@ -229,15 +239,27 @@ func clashGroups(cfg IngressConfig) []any {
 	gs, grouped := cfg.groups()
 	var out []any
 	for _, m := range Modes {
+		if edge {
+			proxies := strs([]string{primary(m), m + "#edge"})
+			out = append(out, obj{{"name", m}, {"type", "fallback"}, {"proxies", proxies},
+				{"url", s.url()}, {"interval", s.intervalSeconds()}})
+			var xs []string
+			for _, i := range cfg.Ingresses {
+				if i.hasXHTTP() {
+					xs = append(xs, xhttpTag(m, i))
+				}
+			}
+			out = append(out, urltest(m+"#edge", xs))
+		}
 		if !grouped {
-			out = append(out, leaf(m, members(cfg, m)))
+			out = append(out, leaf(primary(m), members(cfg, m)))
 			continue
 		}
 		names := make([]string, len(gs))
 		for i, g := range gs {
 			names[i] = groupTag(m, g)
 		}
-		out = append(out, urltest(m, names))
+		out = append(out, urltest(primary(m), names))
 		for _, g := range gs {
 			out = append(out, leaf(groupTag(m, g), groupMembers(cfg, m, g)))
 		}

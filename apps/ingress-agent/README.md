@@ -36,6 +36,7 @@ base file. It restarts xray when the set changes.
   `INGRESS_HOST`, `INGRESS_PUBLIC_KEY` or `INGRESS_SHORT_ID` is unset or empty. An older deployment keeps working for
   everything else. The response never contains the Reality private key, the agent token or any credential.
   With `INGRESS_HY2_PORT` it also has `hy2_port`. The Salamander password is a secret and is never in it.
+  With `INGRESS_XHTTP_EDGE_HOST` it also has `xhttp`: `edge_host`, `path`, `data_key` and `max_each_post_bytes`.
 
 - `GET /v1/egress` -> the bridge path self-test (#196): `{"ok", "checked", "since", "error", "duration_ms", "status",
   "target"}`. Every minute the agent requests `INGRESS_EGRESS_URL` through the SOCKS port of the exit node (the
@@ -61,6 +62,9 @@ base file. It restarts xray when the set changes.
 Hysteria 2 (#110): the base config can have an inbound with the tag `hy2-in` and the protocol `hysteria`. The agent
 then adds every credential to it as well. The uuid is the Hysteria `auth` value, and the email is the same as on
 `reality-in`. Thus the per-user routing rules, the block rule and the statistics apply to both inbounds.
+
+XHTTP (#520): the base config can have an inbound with the tag `xhttp-in`, the protocol `vless` and the network
+`xhttp`. The agent then adds every credential to it, without a flow, because Vision does not run over XHTTP.
 
 No other routes exist (docs and OpenAPI are disabled).
 
@@ -137,6 +141,10 @@ the agent removes expired entries and applies the config again.
 | `INGRESS_PUBLIC_KEY` | unset. Public half of the Reality key pair, no whitespace. Needed for `/v1/info` |
 | `INGRESS_SHORT_ID` | unset. Reality short id, no whitespace. Needed for `/v1/info` |
 | `INGRESS_HY2_PORT` | unset. Public UDP port of the Hysteria 2 inbound, 1-65535. When set, `/v1/info` has `hy2_port` |
+| `INGRESS_XHTTP_EDGE_HOST` | unset. DNS name of the HTTP edge for XHTTP. When set, `/v1/info` has `xhttp` |
+| `INGRESS_XHTTP_PATH` | required with the edge host. Path of the XHTTP inbound: `/` and 16-64 letters or digits |
+| `INGRESS_XHTTP_DATA_KEY` | `X-Data`. Header that carries the upload data |
+| `INGRESS_XHTTP_MAX_EACH_POST_BYTES` | `12000`. Upload bytes per request, 1000-24000 |
 | `INGRESS_PATHCHECK_TARGET` | empty: no path check. `host[:port]` of the control host (the host of headscale `server_url`). Port default `443` |
 | `INGRESS_PATHCHECK_ADDRS` | empty. Comma-separated IP addresses. When set, the name must resolve to one of them, else the class is `dns-tampered` |
 | `INGRESS_PATHCHECK_HEALTH_PATH` | `/health`. The headscale health path. `-`: no HTTP probe |

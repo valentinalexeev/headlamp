@@ -96,4 +96,33 @@
   'sniffing': {'enabled': true, 'destOverride': ['http', 'tls', 'quic'], 'routeOnly': true}
 }) %}
 {% endif %}
+{#
+  XHTTP (#520): "xhttp-in", on loopback with no TLS, behind the Caddy front. The agent puts every credential here
+  too (no flow: Vision does not run over XHTTP), so the per-user rules, the blocks and the stats apply unchanged.
+  Uploads go by GET with the data in a header (packet-up), because many edges refuse POST.
+#}
+{% if xhttp_enabled | bool %}
+{% set xhttp_host = xhttp_listen | regex_replace('^\\[?(.*?)\\]?:[0-9]+$', '\\1') %}
+{% set xhttp_port = xhttp_listen | regex_replace('^.*:([0-9]+)$', '\\1') | int %}
+{% set _ = cfg['inbounds'].insert(cfg['inbounds'] | length - 1, {
+  'tag': 'xhttp-in',
+  'listen': xhttp_host,
+  'port': xhttp_port,
+  'protocol': 'vless',
+  'settings': {'clients': [], 'decryption': xhttp_decryption},
+  'streamSettings': {
+    'network': 'xhttp',
+    'xhttpSettings': {
+      'path': '/' ~ xhttp_path,
+      'mode': 'packet-up',
+      'uplinkHTTPMethod': 'GET',
+      'uplinkDataPlacement': 'header',
+      'uplinkDataKey': xhttp_data_key,
+      'scMaxEachPostBytes': xhttp_max_each_post_bytes | int,
+      'serverMaxHeaderBytes': 32768
+    }
+  },
+  'sniffing': {'enabled': true, 'destOverride': ['http', 'tls'], 'routeOnly': true}
+}) %}
+{% endif %}
 {{ cfg | to_nice_json }}

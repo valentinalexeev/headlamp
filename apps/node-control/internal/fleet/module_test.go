@@ -78,7 +78,7 @@ func TestReport(t *testing.T) {
 		t.Errorf("head %+v", r)
 	}
 	want := map[string][2]string{"relay-1": {"1.104.5", "current"}, "exit-a": {"1.96.4", "older"},
-		"phone": {"", "unknown"}, "new": {"1.106.0", "newer"}}
+		"phone": {"", "unknown"}, "new": {"1.106.0", "ahead"}}
 	if len(r.Nodes) != 4 {
 		t.Fatalf("nodes %+v", r.Nodes)
 	}
@@ -106,7 +106,7 @@ func TestReportWithoutSources(t *testing.T) {
 }
 
 func TestCompare(t *testing.T) {
-	for _, c := range [][3]string{{"1.104.5", "1.104.5", "current"}, {"1.9.0", "1.10.0", "older"}, {"2.0.0", "1.99.9", "newer"},
+	for _, c := range [][3]string{{"1.104.5", "1.104.5", "current"}, {"1.9.0", "1.10.0", "older"}, {"2.0.0", "1.99.9", "ahead"}, {"1.104.7", "1.104.5", "newer"}, {"1.106.4", "1.104.7", "ahead"},
 		{"", "1.0.0", "unknown"}, {"1.0", "1.0.0", "unknown"}} {
 		if got := compare(c[0], c[1]); got != c[2] {
 			t.Errorf("%v: %s", c, got)
@@ -151,7 +151,7 @@ func TestProblems(t *testing.T) {
 	})
 	mux := core.NewMux()
 	_ = m.Register(&core.Routes{Admin: mux, Tailnet: tn{v: map[string]string{
-		"100.64.0.1": "1.96.0", "100.64.0.2": "1.90.0"}}})
+		"100.64.0.1": "1.96.0", "100.64.0.2": "1.106.4"}}})
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/fleet.json", nil))
 	var r Report
@@ -160,6 +160,7 @@ func TestProblems(t *testing.T) {
 	}
 	want := []string{
 		"relay-1: tailscale 1.96.0 is older than the pin 1.104.5",
+		"phone: tailscale 1.106.4 is ahead of the pin 1.104.5; the pinned headscale is not tested with it",
 		"bridge down: offline",
 		"bridge behind: credentials not in sync",
 		"funnel ingress: no report since 1970-01-01T00:00:00Z",

@@ -230,6 +230,11 @@ func (m *module) report(w http.ResponseWriter, req *http.Request) {
 				rep.problem(e.Name + ": tailscale " + e.Tailscale +
 					" is older than the pin " + rep.TailscalePin)
 			}
+			// Every node counts here: a personal device updates itself past the pin, and the pinned
+			// headscale is not tested with that release (#515, #528).
+			if e.Status == statusAhead {
+				rep.problem(aheadText(e.Name, e.Tailscale, rep.TailscalePin))
+			}
 			rep.Nodes = append(rep.Nodes, e)
 		}
 		sort.Slice(rep.Nodes, func(i, j int) bool { return rep.Nodes[i].Name < rep.Nodes[j].Name })
@@ -369,6 +374,19 @@ func parse(v string) ([versionParts]int, bool) {
 }
 
 // compare says how version v relates to the pin: current, older, newer, or unknown.
+// statusAhead is a node on a newer minor (or major) release than the pin. The e2e suites test the
+// pin's release against the pinned headscale, so the pin is the newest client known to work with
+// it (#528).
+const statusAhead = "ahead"
+
+// aheadText is the problem line of a node that is ahead of the pin.
+func aheadText(name, v, pin string) string {
+	return name + ": tailscale " + v + " is ahead of the pin " + pin +
+		"; the pinned headscale is not tested with it"
+}
+
+// compare places a version against the pin: "older", "current", "newer" (a later patch of the same
+// minor), "ahead" (a later minor or major) or "unknown".
 func compare(v, pin string) string {
 	a, ok1 := parse(v)
 	b, ok2 := parse(pin)
@@ -379,9 +397,44 @@ func compare(v, pin string) string {
 		switch {
 		case a[i] < b[i]:
 			return "older"
+		case a[i] > b[i] && i < versionParts-1:
+			return statusAhead
 		case a[i] > b[i]:
 			return "newer"
 		}
 	}
 	return "current"
+}
+
+// aheadNodes lists the tailnet nodes on a tailscale release ahead of the pin, with their versions,
+// by name. It reads the node list from headscale and each version from node-control's own tailnet
+// node.
+func (m *module) aheadNodes(ctx context.Context) [][2]string {
+	if m.d.Nodes == nil || m.peer == nil {
+		return nil
+	}
+	nodes, err := m.d.Nodes.Nodes(ctx)
+	if err != nil {
+		return nil
+	}
+	var out [][2]string
+	for _, n := range nodes {
+		ip := firstIP(n.IPAddresses)
+		if ip == "" {
+			continue
+		}
+		v, err := m.peer.PeerVersion(ctx, ip)
+		if err != nil {
+			continue
+		}
+		if v = shortVersion(v); compare(v, m.d.TailscalePin) == statusAhead {
+			name := n.GivenName
+			if name == "" {
+				name = n.Name
+			}
+			out = append(out, [2]string{name, v})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i][0] < out[j][0] })
+	return out
 }

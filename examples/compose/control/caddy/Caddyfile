@@ -21,6 +21,9 @@
 # the "off" snippet adds no route, and the path goes to headscale like any other path (404).
 (pathcheck-off) {
 }
+# compose passes PATHCHECK empty, not unset, while PATHCHECK_BLOB_PATH is not set, and Caddy then imports "pathcheck-".
+(pathcheck-) {
+}
 (pathcheck-on) {
 	@pathcheck path /{$PATHCHECK_BLOB_PATH}/probe.bin
 	handle @pathcheck {

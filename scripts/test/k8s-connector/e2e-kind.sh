@@ -11,7 +11,7 @@ tsv=$(tr -d '[:space:]' < "$root/TAILSCALE_VERSION")
 img=${E2E_CONNECTOR_IMAGE:-hl-tailnet-connector:e2e}
 srv_img=python:3.13-alpine
 # the tailnet peer: the stock client image, in kernel (TUN) mode
-cli_img=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.104.4}
+cli_img=${E2E_TAILSCALE_IMAGE:-tailscale/tailscale:v1.106.4}
 sfx=$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')
 cl="hlk-$sfx"; hs="hlk-hs-$sfx"; cli="hlk-client-$sfx"; T=$(mktemp -d)
 export KUBECONFIG="$T/kubeconfig"

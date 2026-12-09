@@ -147,3 +147,26 @@
     quiet: true
   no_log: true
   when: hy2_enabled | bool
+
+- name: Check the XHTTP settings
+  ansible.builtin.assert:
+    that:
+      - xhttp_path is regex('^[A-Za-z0-9]{16,64}\\Z')
+      - xhttp_edge_header is regex('^X-[A-Za-z0-9-]{1,40}\\Z')
+      - xhttp_edge_secret is regex('^[A-Za-z0-9]{32,128}\\Z')
+      - xhttp_decryption is regex('^[A-Za-z0-9._-]{16,4096}\\Z')
+      - xhttp_edge_host is regex('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+\\Z')
+      - xhttp_listen is regex('^127\\.0\\.0\\.1:[0-9]{1,5}\\Z')
+      - 1 <= (xhttp_listen | regex_replace('^.*:', '') | int) <= 65535
+      - xhttp_data_key is regex('^X-[A-Za-z0-9-]{1,40}\\Z')
+      - xhttp_data_key | lower != xhttp_edge_header | lower
+      - 1000 <= (xhttp_max_each_post_bytes | int) <= 24000
+    fail_msg: >-
+      reality-ingress: xhttp_enabled is true. Set xhttp_path to 16-64 letters or digits, xhttp_edge_secret to
+      32-128 letters or digits, xhttp_decryption to the server half from `xray vlessenc`, and xhttp_edge_host to
+      the DNS name of the edge (all in the vault except the host). xhttp_listen must be 127.0.0.1:<port>,
+      xhttp_edge_header and xhttp_data_key two different X- headers, and xhttp_max_each_post_bytes 1000-24000.
+      The values are not shown.
+    quiet: true
+  no_log: true
+  when: xhttp_enabled | bool

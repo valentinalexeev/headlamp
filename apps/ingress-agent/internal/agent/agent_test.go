@@ -874,3 +874,54 @@ func TestDNSRefusals(t *testing.T) {
 		t.Errorf("a base without via-exit must be refused: %v", err)
 	}
 }
+
+func TestXHTTP(t *testing.T) {
+	var b map[string]any
+	_ = json.Unmarshal(base, &b)
+	b["inbounds"] = append(b["inbounds"].([]any), map[string]any{"tag": "xhttp-in", "protocol": "vless",
+		"settings":       map[string]any{"clients": []any{}, "decryption": "dec"},
+		"streamSettings": map[string]any{"network": "xhttp"}})
+	xb, _ := json.Marshal(b)
+	cfg := render(t, xb, []Cred{cred(u1, "direct", 9), cred(u2, "exit", 9)}, nil, nil)
+	jsonEq(t, clients(cfg, 2), fmt.Sprintf(`[{"id":%q,"email":%q},{"id":%q,"email":%q}]`, u1, EmailFor(u1), u2, EmailFor(u2)))
+	jsonEq(t, cfg["routing"].(map[string]any)["rules"].([]any)[1].(map[string]any)["inboundTag"], `["reality-in","xhttp-in"]`)
+	// a revoked credential leaves the XHTTP inbound with the others
+	cfg = render(t, xb, []Cred{cred(u2, "exit", 9)}, nil, nil)
+	jsonEq(t, clients(cfg, 2), fmt.Sprintf(`[{"id":%q,"email":%q}]`, u2, EmailFor(u2)))
+	for _, bad := range []map[string]any{{"protocol": "vmess", "streamSettings": map[string]any{"network": "xhttp"}},
+		{"protocol": "vless", "streamSettings": map[string]any{"network": "tcp"}}, {"protocol": "vless"}} {
+		in := b["inbounds"].([]any)[2].(map[string]any)
+		in["protocol"], in["streamSettings"] = bad["protocol"], bad["streamSettings"]
+		xb, _ = json.Marshal(b)
+		if _, err := Render(xb, nil, nil, nil, nil, nil); err == nil {
+			t.Errorf("xhttp-in %v is accepted", bad)
+		}
+	}
+}
+
+func TestInfoXHTTP(t *testing.T) {
+	x := with(infoEnv, "INGRESS_XHTTP_EDGE_HOST", "edge.example.com", "INGRESS_XHTTP_PATH", "/abcdefabcdefabcdef12")
+	i, err := LoadInfo(envOf(x))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(i.XHTTP)
+	if string(b) != `{"edge_host":"edge.example.com","path":"/abcdefabcdefabcdef12","data_key":"X-Data","max_each_post_bytes":12000}` {
+		t.Errorf("xhttp %s", b)
+	}
+	i, _ = LoadInfo(envOf(with(x, "INGRESS_XHTTP_DATA_KEY", "X-Up", "INGRESS_XHTTP_MAX_EACH_POST_BYTES", "4000")))
+	if i.XHTTP.DataKey != "X-Up" || i.XHTTP.MaxEachPostBytes != 4000 {
+		t.Errorf("%+v", i.XHTTP)
+	}
+	for k, bad := range map[string]string{"INGRESS_XHTTP_EDGE_HOST": "edge", "INGRESS_XHTTP_PATH": "/short",
+		"INGRESS_XHTTP_DATA_KEY": "Data", "INGRESS_XHTTP_MAX_EACH_POST_BYTES": "30000"} {
+		_, err := LoadInfo(envOf(with(x, k, bad)))
+		var ie *InfoConfigError
+		if !errors.As(err, &ie) || ie.Var != k {
+			t.Errorf("%s=%q: %v", k, bad, err)
+		}
+	}
+	if i, _ := LoadInfo(envOf(infoEnv)); i.XHTTP != nil {
+		t.Error("xhttp without INGRESS_XHTTP_EDGE_HOST")
+	}
+}

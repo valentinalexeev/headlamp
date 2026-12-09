@@ -1,5 +1,5 @@
 // Package tailnetdns tests the tailnet DNS module of node-control (#286, #285) against a real headscale. It is the Go
-// port of scripts/test/tailnet-dns/e2e-docker.sh (ADR 0004, #382), with the same checks.
+// port of the former shell harness scripts/test/tailnet-dns/e2e-docker.sh (ADR 0004, #382).
 //
 // On one docker network: headscale with dns.extra_records_path in a directory it shares with node-control,
 // node-control with the tailnet DNS module and TAILNET_DNS_EXTRA_RECORDS_FILE, two nodes with tag:llm-proxy, and a

@@ -3,16 +3,20 @@
 # module plans no create or destroy after it switches to the wrapper, because of the moved blocks. Ported from
 # scripts/test/selectel-wrapper/run_tests.sh (ADR 0004).
 #
-# BASE is the commit that still has the old module: $SELECTEL_WRAPPER_BASE, by default the parent of the rename.
-# The tests skip when that commit is not in the clone (a shallow checkout). The terraform cases use Terraform's mock
-# provider (terraform test, >= 1.7), so no cloud account is needed, but they fetch the provider from the registry:
-# they run only with SELECTEL_WRAPPER_TF=1 (`make test-selectel-wrapper` sets it).
+# BASE is the commit that still has the old module: $SELECTEL_WRAPPER_BASE, by default the parent of the rename
+# (1c36d49^). A shallow clone (CI) fetches that one commit; the tests skip when it cannot be had. The terraform cases
+# use Terraform's mock provider (terraform test, >= 1.7), so no cloud account is needed, but they fetch the provider
+# from the registry: they run only with SELECTEL_WRAPPER_TF=1 (`make test-selectel-wrapper` sets it).
 
 bats_require_minimum_version 1.5.0
 
 setup() {
   load ../helpers
-  base=${SELECTEL_WRAPPER_BASE:-1c36d49^}
+  base=${SELECTEL_WRAPPER_BASE:-3814c51bc1ca18e723d743e57ebb0ac407123795}
+  if ! git -C "$REPO" cat-file -e "$base:terraform/modules/exit-node-vm/selectel/main.tf" 2> /dev/null \
+    && [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2> /dev/null)" = true ]; then
+    git -C "$REPO" fetch -q --depth=1 origin "$base" 2> /dev/null || true
+  fi
   git -C "$REPO" cat-file -e "$base:terraform/modules/exit-node-vm/selectel/main.tf" 2> /dev/null \
     || skip "the base commit $base is not in this clone"
   tmp="$BATS_TEST_TMPDIR"

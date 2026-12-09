@@ -4,6 +4,8 @@
 # few Jinja expressions are filled in with sed, and its two state directories are redirected to a temp dir. Ported
 # from scripts/test/route-provisioner/run.sh (ADR 0004).
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   load ../helpers
   command -v python3 > /dev/null 2>&1 || skip "python3 is not installed"

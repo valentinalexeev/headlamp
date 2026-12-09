@@ -1,0 +1,24 @@
+#!/bin/sh
+# Fake flyctl for headscale-policy.bats: records each call's args (set to $FLY_ARGS, get to $FLY_ARGS.get) and the
+# stdin of the set call; a get prints a log line and $FIX/flyctl.get.out. $FIX/flyctl.fail fails every call,
+# $FIX/flyctl.failget only the get, $FIX/flyctl.empty makes the get print nothing.
+for last; do :; done
+echo call >> "$FLY_CALLS"
+case $last in
+  *" policy set "*)
+    for a in "$@"; do printf '%s\n' "$a"; done > "$FLY_ARGS"
+    cat > "$FLY_ARGS.stdin"
+    [ -e "$FIX/flyctl.fail" ] && exit 1
+    echo 'Policy updated.'
+    exit 0
+    ;;
+  *" policy get "*)
+    for a in "$@"; do printf '%s\n' "$a"; done > "$FLY_ARGS.get"
+    { [ -e "$FIX/flyctl.fail" ] || [ -e "$FIX/flyctl.failget" ]; } && exit 1
+    [ -e "$FIX/flyctl.empty" ] && exit 0
+    echo '2026-01-01T00:00:00Z INF Opening database database=sqlite3'
+    [ -f "$FIX/flyctl.get.out" ] && cat "$FIX/flyctl.get.out"
+    exit 0
+    ;;
+esac
+exit 9

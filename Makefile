@@ -64,8 +64,8 @@ test-bridge-selection: bats-init
 test-route-provisioner: bats-init
 	$(BATS) test/scripts/route-provisioner.bats
 
-test-headscale-tag-node:
-	sh scripts/test/headscale-tag-node/run.sh
+test-headscale-tag-node: bats-init
+	$(BATS) test/scripts/headscale-tag-node.bats
 
 test-tasks-cli:
 	sh scripts/test/tasks/run.sh
@@ -235,7 +235,7 @@ lint:
 	shellcheck -S warning -x scripts/*.sh \
 	  scripts/test/headscale-policy/e2e-docker.sh scripts/test/bridge-policy/e2e-docker.sh scripts/test/policy-apply/e2e-docker.sh examples/compose/control/scripts/policy-apply.sh apps/exit-node/*.sh \
 	  scripts/tasks.sh scripts/test/tasks/run.sh scripts/release-preflight.sh scripts/deploy-fly.sh scripts/fly-snapshot.sh scripts/fleet-run.sh examples/private-repo/fly/deploy.sh scripts/test/ansible-os/run.sh scripts/test/ssm-state/e2e-docker.sh scripts/test/ssm-state/vm-e2e.sh \
-	  scripts/headscale-tag-node.sh scripts/test/headscale-tag-node/run.sh \
+	  scripts/headscale-tag-node.sh \
 	  .githooks/pre-commit .githooks/commit-msg \
 	  apps/tailguard/*.sh apps/headscale/*.sh scripts/check-enroll-paths.sh scripts/smoke-test.sh \
 	  scripts/fleet-check.sh scripts/check-set-eu.sh scripts/check-vendored.sh \

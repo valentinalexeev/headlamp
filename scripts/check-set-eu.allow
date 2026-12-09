@@ -7,7 +7,6 @@ scripts/test/compose-control/smoke-docker.sh
 scripts/test/funnel-tls/e2e-docker.sh
 scripts/test/gateway-controller/e2e-kind.sh
 scripts/test/headscale-policy/e2e-docker.sh
-scripts/test/headscale-tag-node/run.sh
 scripts/test/hysteria/e2e-docker.sh
 scripts/test/k8s-connector/e2e-kind.sh
 scripts/test/oidc/e2e-docker.sh

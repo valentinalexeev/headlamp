@@ -21,6 +21,7 @@ package pathcheck
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -52,9 +53,14 @@ const (
 	runTimeout = 4 * time.Minute
 )
 
+// cmdTimeout bounds one docker command: a hung exec fails the test with its output instead of the whole run.
+const cmdTimeout = 3 * time.Minute
+
 func run(args ...string) (string, error) {
 	var out, errb bytes.Buffer
-	cmd := exec.Command("docker", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "docker", args...)
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
 	if err != nil {
@@ -197,7 +203,9 @@ func (l *lab) apply(f fault) {
 	switch {
 	case f.edgeNft != "":
 		rules := "table inet lab {\n" + fmt.Sprintf(f.edgeNft, l.hsIP) + "\n}\n"
-		cmd := exec.Command("docker", "exec", "-i", l.edge, "nft", "-f", "-")
+		ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "docker", "exec", "-i", l.edge, "nft", "-f", "-")
 		cmd.Stdin = strings.NewReader(rules)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			l.t.Fatalf("nft: %v: %s\n%s", err, out, rules)

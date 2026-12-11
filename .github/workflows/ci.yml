@@ -22,6 +22,7 @@ jobs:
       terraform: ${{ steps.f.outputs.terraform }}
       ansible: ${{ steps.f.outputs.ansible }}
       e2e: ${{ steps.f.outputs.e2e }}
+      e2erun: ${{ steps.f.outputs.e2erun }}
       base: ${{ steps.f.outputs.base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +44,8 @@ jobs:
             echo "shell=$(has '(\.sh$|\.bats$|^test/|^\.gitmodules$|^scripts/|^\.githooks/|^Makefile$|^\.github/workflows/ci\.yml$)')"
             # tests/e2e: the Go e2e module (ADR 0004, #384).
             echo "e2e=$(has '(^tests/e2e/|^\.github/workflows/ci\.yml$)')"
+            # The code the Go e2e suites run against: the apps they build, the pins and the compose edge.
+            echo "e2erun=$(has '(^tests/e2e/|^apps/(node-control|exit-node|headscale|ingress-agent)/|^(HEADSCALE|TAILSCALE)_VERSION$|^examples/compose/|^\.github/workflows/ci\.yml$)')"
             echo "terraform=$(has '(^terraform/|^\.github/workflows/ci\.yml$)')"
             echo "ansible=$(has '(^ansible/|^\.github/workflows/ci\.yml$)')"
           } >>"$GITHUB_OUTPUT"
@@ -171,6 +174,28 @@ jobs:
       - name: Skipped
         if: needs.scope.outputs.e2e != 'true'
         run: echo "no e2e change"
+
+  go-e2e-run:
+    # Runs the Go e2e suites (ADR 0004, #382) in Docker, one job per suite, when the tests or the code they run
+    # against change, and on every push to main.
+    needs: scope
+    if: github.event_name == 'push' || needs.scope.outputs.e2erun == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # pathcheck hangs on the hosted runner (#535) and stays on demand: make test-pathcheck-e2e.
+        suite: [tailnetdns, exitnode, relogin, edgeddns]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tests/e2e/go.mod
+          cache: false
+      - name: Run the ${{ matrix.suite }} suite
+        working-directory: tests/e2e
+        run: go test ./${{ matrix.suite }} -count=1 -v -timeout 35m
 
   config-lint:
     runs-on: ubuntu-26.04

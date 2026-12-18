@@ -21,7 +21,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/tailguard-peer-age
 
 # Upstream: https://github.com/juhovh/tailguard (digest of its latest image on 2026-11-26). Bump the digest by hand, then
 # run the image test (make test-tailguard).
-FROM ghcr.io/juhovh/tailguard@sha256:51f5406131eef1fd213a0fb5e5e5aeb1232ae2719920f261217459be27eae02b
+FROM ghcr.io/juhovh/tailguard@sha256:90f9db4b269d4aa9608c351accaf38cb0f3ba9accb86c2bebc84bef9f056951c
 ARG TSVERSION
 # Replace the binaries where the upstream image has them, so its entrypoint runs the pinned version. rm first: one of
 # them can be a link to the other. The build fails if a binary is missing or the version is not the pin. The binaries

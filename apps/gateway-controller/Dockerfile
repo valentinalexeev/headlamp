@@ -3,7 +3,7 @@
 #
 # The controller is one static binary. It needs no shell and no state. CI publishes it for linux/amd64 and
 # linux/arm64: the Go build cross-compiles on the build platform.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src

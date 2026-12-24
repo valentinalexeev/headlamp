@@ -9,6 +9,14 @@ To upgrade more than one release, do the sections in order, from the oldest to t
 Each release has a section here before its tag (see [VERSIONING.md](VERSIONING.md)). A release with no site action
 says "No action required".
 
+## 0.22.2
+
+### The compose control edge uses Caddy 2.11.9 (#540)
+
+Sites that run `examples/compose/control`: rebuild the edge image and start it again:
+`docker compose build --pull edge && docker compose up -d edge`. If your site has its own copy of `caddy/Dockerfile`,
+set `CADDY_VERSION=2.11.9` in it. Check: `docker compose exec edge caddy version` shows `v2.11.9`.
+
 ## 0.22.1
 
 ### headscale v0.29.8, so Tailscale 1.106 clients reach older peers (#515)

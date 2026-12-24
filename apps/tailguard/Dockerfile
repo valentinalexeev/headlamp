@@ -13,7 +13,7 @@ RUN wget -q "https://pkgs.tailscale.com/stable/tailscale_${TSVERSION}_${TARGETAR
   && tar xzf "tailscale_${TSVERSION}_${TARGETARCH}.tgz" --strip-components=1
 
 # The peer agent (#393): pulls the WireGuard peers of this node from node-control. Static, standard library only.
-FROM golang:1.27.4-alpine AS peer-agent
+FROM golang:1.27.5-alpine AS peer-agent
 WORKDIR /src
 COPY go.mod ./
 COPY cmd ./cmd

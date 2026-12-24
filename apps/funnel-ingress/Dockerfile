@@ -9,7 +9,7 @@ ARG TSVERSION=1.106.4
 # fleet view shows it (#195).
 ARG VERSION=dev
 
-FROM golang:1.27.4-alpine AS build
+FROM golang:1.27.5-alpine AS build
 ARG TSVERSION
 ARG VERSION
 WORKDIR /src

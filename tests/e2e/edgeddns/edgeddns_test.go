@@ -41,6 +41,22 @@ func repoRoot(t *testing.T) string {
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", ".."))
 }
 
+// caddyVersion reads the Caddy pin of the compose edge, so that the test runs the version that ships.
+func caddyVersion(t *testing.T, root string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(root, "examples/compose/control/caddy/Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(b)) {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "ARG CADDY_VERSION="); ok && v != "" {
+			return v
+		}
+	}
+	t.Fatal("no ARG CADDY_VERSION in the edge Dockerfile")
+	return ""
+}
+
 func TestEdgeKeepsFunnelRecord(t *testing.T) {
 	if testing.Short() {
 		t.Skip("e2e")
@@ -58,10 +74,11 @@ func TestEdgeKeepsFunnelRecord(t *testing.T) {
 	sub := "10.231.9"
 	net := id + "-net"
 
-	// Images: Caddy with the two plugins, BIND from Alpine (every architecture).
+	// Images: Caddy (the version that the compose edge pins) with the two plugins, BIND from Alpine (every architecture).
+	caddy := caddyVersion(t, root)
 	if err := os.WriteFile(filepath.Join(dir, "Dockerfile.caddy"), []byte(
-		"FROM caddy:2.10-builder AS b\nRUN xcaddy build --output /out/caddy --with "+caddyDynamicDNS+" --with "+caddyRFC2136+
-			"\nFROM caddy:2.10\nCOPY --from=b /out/caddy /usr/bin/caddy\n"), 0o644); err != nil {
+		"FROM caddy:"+caddy+"-builder AS b\nRUN xcaddy build --output /out/caddy --with "+caddyDynamicDNS+" --with "+caddyRFC2136+
+			"\nFROM caddy:"+caddy+"\nCOPY --from=b /out/caddy /usr/bin/caddy\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	docker(t, "build", "-q", "-t", id+"-caddy", "-f", filepath.Join(dir, "Dockerfile.caddy"), dir)

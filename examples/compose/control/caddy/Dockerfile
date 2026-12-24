@@ -10,7 +10,7 @@
 #   github.com/caddy-dns/googleclouddns@v1.1.0   Google Cloud DNS
 #   github.com/caddy-dns/rfc2136@v1.0.0      any DNS server that accepts RFC 2136 updates (BIND, PowerDNS, Knot)
 # Pin the versions; rebuild to upgrade.
-ARG CADDY_VERSION=2.10
+ARG CADDY_VERSION=2.11.9
 FROM caddy:${CADDY_VERSION}-builder AS build
 ARG DNS_PLUGINS=""
 RUN set -e; args=""; for m in $DNS_PLUGINS; do args="$args --with $m"; done; \

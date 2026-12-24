@@ -2,6 +2,17 @@
 
 Notable changes, per [Keep a Changelog](https://keepachangelog.com). Versions follow [VERSIONING.md](VERSIONING.md).
 
+## 0.22.2 - 2026-12-24
+
+### Security
+
+- compose (#540): **The compose control edge uses Caddy 2.11.9.** The TLS edge of `examples/compose/control` is built from Caddy 2.11.9 (before: 2.10). The 2.10 line gets no more
+  fixes. Caddy 2.11 fixes several security advisories, some of them high, among them path and host matcher bypasses.
+  The `reality-ingress` role already used 2.11.9.
+
+- funnel-ingress, gateway-controller, node-control (#546): **The images are built with Go 1.27.5 (GO-2026-7052).** The Go images are built with Go 1.27.5 and `golang.org/x/net` v0.65.0. This fixes GO-2026-7052 (CVE-2026-97047): a
+  malicious backend behind the reverse proxy could cause high CPU use with a very large number of trailers.
+
 ## 0.22.1 - 2026-12-08
 
 ### Fixed

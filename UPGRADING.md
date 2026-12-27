@@ -9,6 +9,18 @@ To upgrade more than one release, do the sections in order, from the oldest to t
 Each release has a section here before its tag (see [VERSIONING.md](VERSIONING.md)). A release with no site action
 says "No action required".
 
+## 0.23.0
+
+### Tailscale pin 1.106.4 (#514)
+
+Deploy headscale v0.29.8 first (#515). With an older headscale, Tailscale 1.106 nodes cannot reach older peers. Then
+set the site `TAILSCALE_VERSION` file to `1.106.4` and run `make bump-tailscale-version VERSION=1.106.4`.
+
+### XHTTP inbound on a bridge, for clients behind an HTTP edge (#520)
+
+To use XHTTP, set `xhttp_enabled` on the bridge and point the HTTP edge at it on port 443. Then set
+`XHTTP_ENC_<NAME>` on node-control to the client half of the VLESS Encryption pair. Without it, profiles leave XHTTP out.
+
 ## 0.22.2
 
 ### The compose control edge uses Caddy 2.11.9 (#540)

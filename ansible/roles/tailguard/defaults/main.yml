@@ -3,7 +3,7 @@
 # apps/tailguard (the image of #391 and its compose file) with Docker Compose. See README.md.
 
 # The image. Pin a release X.Y.Z or a digest (@sha256:...): preflight refuses an untagged image, latest and main.
-tailguard_image: ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0
+tailguard_image: ghcr.io/valentinalexeev/headlamp/tailguard:0.23.1
 # Optional: a `docker save` archive of tailguard_image on the controller. The role loads it instead of a pull (for a
 # host without registry access, and the OS matrix).
 tailguard_image_archive: ""

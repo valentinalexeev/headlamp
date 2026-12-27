@@ -6,7 +6,7 @@ services:
   tailguard:
     # The headlamp image (#391): upstream tailguard at a pinned digest, tailscale at TAILSCALE_VERSION, and the
     # sidecar scripts. Pin a release X.Y.Z (or a digest), never main or latest.
-    image: ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0
+    image: ghcr.io/valentinalexeev/headlamp/tailguard:0.23.0
     container_name: tailguard
     env_file: .env
     environment:
@@ -45,7 +45,7 @@ services:
   # returns. Shares tailguard's netns so probes go via the exit node and
   # iptables edits land in the same namespace. See route-health.sh.
   route-health:
-    image: ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0      # ships curl + iptables + the script
+    image: ghcr.io/valentinalexeev/headlamp/tailguard:0.23.0      # ships curl + iptables + the script
     container_name: tailguard-route-health
     network_mode: "service:tailguard"
     cap_add: [NET_ADMIN]
@@ -71,7 +71,7 @@ services:
   # online exit node named $EXIT_NODE_PREFIX* with $EXIT_NODE_TAG (default tag:exit) whenever the selected one is gone.
   # Talks to tailguard's own tailscaled through the shared ./run:/tmp socket.
   exit-node-tracker:
-    image: ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0
+    image: ghcr.io/valentinalexeev/headlamp/tailguard:0.23.0
     container_name: tailguard-exit-node-tracker
     network_mode: "service:tailguard"      # so the post-pin egress probe goes via the exit node
     env_file: .env
@@ -98,7 +98,7 @@ services:
   # and their expiry in ./peers, so it removes expired peers also when node-control is down, and restores the peers
   # after a restart. Peers written by hand in wg0.conf are not changed. See README.md, "Peers from node-control".
   peer-agent:
-    image: ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0
+    image: ghcr.io/valentinalexeev/headlamp/tailguard:0.23.0
     container_name: tailguard-peer-agent
     profiles: [peer-agent]
     network_mode: "service:tailguard"      # wg0, and the tailnet route to node-control

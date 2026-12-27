@@ -22,8 +22,8 @@ const (
 	FormatClash   = "clash"    // Clash / mihomo (JSON, valid YAML)
 	FormatStash   = "stash"    // Stash's dialect of the Clash format
 	FormatURIList = "uri"      // base64 list of vless:// and hysteria2:// share links, one per line
-	// FormatURIXHTTP is FormatURIList plus the XHTTP links of the bridges behind an HTTP edge. It is
-	// a format of its own, so an app that cannot read an XHTTP link never gets one.
+	// FormatURIXHTTP is FormatURIList plus the XHTTP links of the bridges behind an HTTP edge. It
+	// is a format of its own, so an app that cannot read an XHTTP link never gets one.
 	FormatURIXHTTP = "uri-xhttp"
 )
 
@@ -335,14 +335,16 @@ func parseClients(v json.RawMessage) ([]ClientChoice, error) {
 	return out, nil
 }
 
+// clientKeys are the keys of an entry of enroll.json "clients".
+var clientKeys = []string{"id", "install", "app_store_id", "android_package", "xhttp"}
+
 // parseClientChoice reads one entry of enroll.json "clients".
 func parseClientChoice(i int, raw map[string]json.RawMessage) (ClientChoice, error) {
 	if raw == nil {
 		return ClientChoice{}, fmt.Errorf("ENROLL_CONFIG: clients[%d] must be an object", i)
 	}
 	for k := range raw {
-		if k != "id" && k != "install" && k != "app_store_id" && k != "android_package" &&
-			k != "xhttp" {
+		if !slices.Contains(clientKeys, k) {
 			if !keyNameRe.MatchString(k) {
 				k = "(a key with an unusual name)"
 			}
@@ -372,16 +374,11 @@ func parseClientChoice(i int, raw map[string]json.RawMessage) (ClientChoice, err
 		ch.AndroidPackage = s
 	}
 	if v, present := raw["xhttp"]; present {
-		var on *bool
-		if json.Unmarshal(v, &on) != nil || on == nil {
-			return ClientChoice{}, fmt.Errorf("ENROLL_CONFIG: clients[%d] %s: "+
-				"xhttp must be true or false", i, id)
+		on, err := parseClientXHTTP(id, v)
+		if err != nil {
+			return ClientChoice{}, fmt.Errorf("ENROLL_CONFIG: clients[%d] %s: %w", i, id, err)
 		}
-		if def, _ := ClientByID(id); *on && def.XHTTPFormat == "" {
-			return ClientChoice{}, fmt.Errorf("ENROLL_CONFIG: clients[%d] %s: "+
-				"this app has no xhttp setting", i, id)
-		}
-		ch.XHTTP = *on
+		ch.XHTTP = on
 	}
 	if inst, present := raw["install"]; present {
 		m, err := parseInstall(inst)
@@ -391,6 +388,18 @@ func parseClientChoice(i int, raw map[string]json.RawMessage) (ClientChoice, err
 		ch.Install = m
 	}
 	return ch, nil
+}
+
+// parseClientXHTTP reads the "xhttp" setting of a clients entry.
+func parseClientXHTTP(id string, v json.RawMessage) (bool, error) {
+	var on *bool
+	if json.Unmarshal(v, &on) != nil || on == nil {
+		return false, errors.New("xhttp must be true or false")
+	}
+	if def, _ := ClientByID(id); *on && def.XHTTPFormat == "" {
+		return false, errors.New("this app has no xhttp setting")
+	}
+	return *on, nil
 }
 
 // maxStoreURL bounds a store link of enroll.json.

@@ -228,8 +228,8 @@ func (c IngressConfig) anyXHTTP() bool {
 }
 
 // withoutXHTTP is the configuration for the formats that do not carry XHTTP (#520): sing-box
-// (upstream has no XHTTP), Stash and the plain link list (not every app on them reads it, and one unknown
-// entry can break the whole profile). Their profiles stay exactly as before.
+// (upstream has no XHTTP), Stash and the plain link list (not every app on them reads it, and one
+// unknown entry can break the whole profile). Their profiles stay exactly as before.
 func (c IngressConfig) withoutXHTTP() IngressConfig {
 	if !c.anyXHTTP() {
 		return c
@@ -548,6 +548,9 @@ func renderURIs(cfg IngressConfig, d Device) ([]byte, error) {
 	return out, nil
 }
 
+// edgePort is the port of the HTTP edge.
+const edgePort = 443
+
 // xhttpExtra is the "extra" parameter of an XHTTP share link: the xhttpSettings of xray-core that
 // have no parameter of their own. The names and values are those of the bridge's inbound.
 type xhttpExtra struct {
@@ -569,7 +572,7 @@ func xhttpLink(mode string, i Ingress, uuid string) (string, error) {
 	q := "encryption=" + quote(x.Enc) + "&security=tls&sni=" + quote(x.EdgeHost) +
 		"&fp=chrome&alpn=h2&type=xhttp&host=" + quote(x.EdgeHost) + "&path=" + quote(x.Path) +
 		"&mode=packet-up&extra=" + quote(string(extra))
-	return "vless://" + uuid + "@" + hostPort(x.EdgeHost, 443) + "?" + q +
+	return "vless://" + uuid + "@" + hostPort(x.EdgeHost, edgePort) + "?" + q +
 		"#" + quote(xhttpTag(mode, i)), nil
 }
 

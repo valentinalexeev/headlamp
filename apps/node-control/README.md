@@ -1403,8 +1403,8 @@ Happ can also get the XHTTP links of the bridges (#559). This is off by default.
 1. Update `enroll-paths.caddy` on each front that serves `link_host`, and create its Caddy container again
    (`docker compose up -d --force-recreate edge`). With the old file, the import link of the app picker gets a 404.
 2. Set `"xhttp": true` in the `happ` entry of `clients`, and restart node-control. Happ then gets the `uri-xhttp`
-   format. If `enroll.json` has no `clients` key, add it with all the apps that you offer: the picker shows only the
-   apps of the list.
+   format. If `enroll.json` has no `clients` key, add the key. List all the apps that you offer, because the picker
+   shows only the apps of the list.
 3. Tell each person to update Happ. The links need VLESS Encryption and XHTTP uploads by GET in a header.
 4. Tell each person who added Happ from the app picker to add the subscription again. The plain URL `/sub/<secret>` of a
    `happ` device changes by itself at the next update of the subscription.

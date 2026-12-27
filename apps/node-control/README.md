@@ -1359,7 +1359,7 @@ node-control makes profiles and import links for the apps of a fixed catalog (#2
 | `clash` | Clash Mi | `clash` | `ios`, `macos`, `android`, `windows` | `6744321968` | `com.nebula.clashmi` |
 | `shadowrocket` | Shadowrocket | `uri` | `ios`, `macos` | `932747118` | |
 | `stash` | Stash | `stash` | `ios`, `macos` | `1596063349` | |
-| `happ` | Happ | `uri`, or `uri-xhttp` while a bridge offers XHTTP | `ios`, `macos`, `android`, `windows`, `linux` | `6504287215` | `com.happproxy` (on Google Play) |
+| `happ` | Happ | `uri`, or `uri-xhttp` with `"xhttp": true` | `ios`, `macos`, `android`, `windows`, `linux` | `6504287215` | `com.happproxy` (on Google Play) |
 | `throne` | Throne | `uri` | `android`, `windows`, `macos`, `linux` | | `com.nb4a.throne` |
 
 - The `id` is also the `client` value of a device that an operator makes.
@@ -1398,14 +1398,17 @@ with `obfs=salamander`. The Hysteria 2 links need an xray-core with the Hysteria
 (`finalmask`). The bridges use the same core (26.10 or later). On an older Happ, only the VLESS links work. Happ names
 the subscription after the link host, because its link has no name.
 
-While an approved bridge offers XHTTP, Happ gets the `uri-xhttp` format:
+Happ can also get the XHTTP links of the bridges (#559). This is off by default. To turn it on:
 
-- The XHTTP links go through the HTTP edge. They are at the end of the list. Happ does not change to them by itself: when
-  the direct links do not work, the person selects a link with the name `<mode>-<bridge>-xhttp`.
-- A subscription that a person added from the app picker before the bridge had XHTTP stays on `uri`. The person must add
-  it again from the picker. The plain URL `/sub/<secret>` of a `happ` device changes by itself at the next update.
-- The link needs an app with VLESS Encryption and with XHTTP uploads by GET in a header (the `extra` parameter). Update
-  Happ before you use it.
+1. Update `enroll-paths.caddy` on each front that serves `link_host`, and restart its Caddy. With the old file, the
+   import link of the app picker gets a 404.
+2. Set `"xhttp": true` in the `happ` entry of `clients`, and restart node-control. Happ then gets the `uri-xhttp` format.
+3. Tell each person to update Happ. The links need VLESS Encryption and XHTTP uploads by GET in a header.
+4. Tell each person who added Happ from the app picker to add the subscription again. The plain URL `/sub/<secret>` of a
+   `happ` device changes by itself at the next update of the subscription.
+
+The XHTTP links go through the HTTP edge. They are at the end of the list. Happ does not change to them by itself: when
+the direct links do not work, the person selects a link with the name `<mode>-<bridge>-xhttp`.
 
 Throne (#295) is a sing-box client for Windows, macOS, Linux and Android. It has no iOS app, so the picker does not
 show it on an iPhone. Its import link is `throne://addsub/<Base64>`: the standard Base64 of
@@ -1423,6 +1426,7 @@ show it on an iPhone. Its import link is `throne://addsub/<Base64>`: the standar
 - `install` is optional. Its keys are platforms (`ios`, `android`, `macos`, `windows`, `linux`). Its values are `https` URLs of the store page of the app, 500 characters or fewer. Without an `ios` link, the iOS link is `https://apps.apple.com/app/id<App Store id>`.
 - `app_store_id` is optional: a string of 1 to 12 digits. It replaces the App Store id of the catalog, for example when an app gets a new listing.
 - `android_package` is optional: an Android application id, for example `com.example.app`. It replaces the Android package of the catalog. A replaced package gets no default Google Play link. Give its store link in `install`.
+- `xhttp` is optional: `true` or `false`. The default is `false`. Only `happ` can have `true`. See the Happ part above.
 - An empty list is an error. To show all apps, remove the key.
 - Which apps your people can get depends on the app stores that they can use. Keep the list and the store links in your private repo.
 

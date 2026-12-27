@@ -43,10 +43,7 @@ type SelfWeb struct {
 		AuthURL(oidc.Flow) string
 		Exchange(ctx context.Context, f oidc.Flow, state, code, groupsClaim string) (oidc.Identity, error)
 	}
-	link func() IngressConfig
-	// xhttp says whether an approved bridge offers XHTTP now; link has only the site's fixed
-	// configuration, without the discovered bridges. nil: no bridge does.
-	xhttp func(ctx context.Context) bool
+	link  func() IngressConfig
 	icons map[string]Icon
 }
 

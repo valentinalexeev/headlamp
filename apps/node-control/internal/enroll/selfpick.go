@@ -59,7 +59,7 @@ type pickView struct {
 
 var formatNames = []struct{ format, label string }{
 	{FormatSingBox, "sing-box"}, {FormatClash, "Clash"}, {FormatStash, "Stash"},
-	{FormatURIList, "share links (base64)"}, {FormatURIXHTTP, "share links with XHTTP (base64)"},
+	{FormatURIList, "share links (base64)"},
 }
 
 // renderPick shows the picker of a device. e is set only right after the device was made.
@@ -76,7 +76,7 @@ func (s *SelfWeb) renderPick(
 		s.fail(w, err)
 		return
 	}
-	link, xhttp := s.link(), s.offersXHTTP(r)
+	link := s.link()
 	subURL := SubURL(link, secret)
 	all := r.URL.Query().Get("all") == "1"
 	platform := PlatformOf(r.Header.Get("User-Agent"))
@@ -96,7 +96,7 @@ func (s *SelfWeb) renderPick(
 		}
 		_, icon := s.icons[def.ID]
 		app := pickApp{ID: def.ID, Label: def.Label, Icon: icon,
-			Href: importHref(def, FormatURL(subURL, formatFor(def.ID, xhttp)), link.ProfileName)}
+			Href: importHref(def, FormatURL(subURL, link.formatFor(def.ID)), link.ProfileName)}
 		installs := ch.installLinks()
 		switch {
 		case platform == PlatformIOS && ch.StoreID() != "":
@@ -110,7 +110,7 @@ func (s *SelfWeb) renderPick(
 				fallback = "https://" + link.Link().Host + "/me/devices/" +
 					strconv.FormatInt(d.ID, 10) + "?missing=" + def.ID
 			}
-			imp := def.Link(FormatURL(subURL, formatFor(def.ID, xhttp)), link.ProfileName)
+			imp := def.Link(FormatURL(subURL, link.formatFor(def.ID)), link.ProfileName)
 			app.Direct, app.Href = app.Href, intentHref(intentLink(imp, ch.Package(), fallback))
 		}
 		if r.URL.Query().Get("missing") == def.ID {
@@ -128,9 +128,6 @@ func (s *SelfWeb) renderPick(
 		v.Apps = append(v.Apps, app)
 	}
 	for _, f := range formatNames {
-		if f.format == FormatURIXHTTP && !xhttp {
-			continue
-		}
 		v.Formats = append(v.Formats, pickFormat{Name: f.label, URL: FormatURL(subURL, f.format)})
 	}
 	secHeaders(w)
@@ -140,9 +137,6 @@ func (s *SelfWeb) renderPick(
 		slog.Warn("app picker page failed", "error_type", errType(err))
 	}
 }
-
-// offersXHTTP says whether the import links of this request can use an app's XHTTP format.
-func (s *SelfWeb) offersXHTTP(r *http.Request) bool { return s.xhttp != nil && s.xhttp(r.Context()) }
 
 // importHref is the import link of an app as a URL the page template keeps: html/template only lets
 // http(s) and mailto links through, and these links use the app's own scheme. Every part that
@@ -229,7 +223,7 @@ func (s *SelfWeb) appPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	link, xhttp := s.link(), s.offersXHTTP(r)
+	link := s.link()
 	var ch ClientChoice
 	for _, c := range link.Offered() {
 		if c.ID == r.PathValue("app") {
@@ -246,7 +240,7 @@ func (s *SelfWeb) appPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	feed := FormatURL(SubURL(link, secret), formatFor(def.ID, xhttp))
+	feed := FormatURL(SubURL(link, secret), link.formatFor(def.ID))
 	imp := def.Link(feed, link.ProfileName)
 	_, icon := s.icons[def.ID]
 	v := appView{DeviceID: d.ID, Name: d.Name, ID: def.ID, Label: def.Label, Icon: icon,

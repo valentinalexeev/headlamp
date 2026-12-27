@@ -130,9 +130,7 @@ func (m *Module) registerSelf(r *core.Routes, key []byte) error {
 		},
 	}
 	admin.self = m.self
-	(&SelfWeb{self: m.self, rp: rp, link: m.reg.LinkConfig, icons: icons,
-		xhttp: func(ctx context.Context) bool { return m.reg.Current(ctx, false).Cfg.anyXHTTP() },
-	}).Register(r.Public)
+	(&SelfWeb{self: m.self, rp: rp, link: m.reg.LinkConfig, icons: icons}).Register(r.Public)
 	r.Admin.HandleFunc("GET /enroll/people", admin.listPeople)
 	r.Admin.HandleFunc("POST /enroll/people/{sub}/lock", admin.jsonOnly(admin.lockPerson))
 	r.Admin.HandleFunc("POST /enroll/people/{sub}/unlock", admin.jsonOnly(admin.unlockPerson))

@@ -51,8 +51,8 @@ type ClientDef struct {
 	ID     string // the stored device client value and the key in enroll.json
 	Label  string // the app's name, for buttons and the landing page
 	Format string // the profile format the app imports
-	// XHTTPFormat is the format the app imports instead while a bridge offers XHTTP. "" when
-	// Format does not change: it carries XHTTP itself, or the app gets none.
+	// XHTTPFormat is the format the app imports instead when the site sets "xhttp" for it. "" when
+	// the app has no such choice: Format carries XHTTP itself, or the app gets none.
 	XHTTPFormat string
 	Platforms   []string // where the app runs
 	// AppStoreID is the numeric id of the app in the Apple App Store, for the Smart App Banner of
@@ -200,11 +200,16 @@ func formatOf(client string) string {
 	return FormatSingBox
 }
 
-// formatFor is formatOf on a site where xhttp says whether a bridge offers XHTTP. An app with an
-// XHTTP format gets it only then, so the links of every other site stay as they are.
-func formatFor(client string, xhttp bool) string {
-	if def, ok := ClientByID(client); ok && def.XHTTPFormat != "" && xhttp {
-		return def.XHTTPFormat
+// formatFor is the profile format of an app on this site: formatOf, or the XHTTP format of the app
+// when the site turned it on. That format equals the other one while no bridge offers XHTTP, so a
+// link made at any time stays right.
+func (c IngressConfig) formatFor(client string) string {
+	for _, ch := range c.Clients {
+		if ch.ID == client && ch.XHTTP {
+			if def, ok := ClientByID(client); ok && def.XHTTPFormat != "" {
+				return def.XHTTPFormat
+			}
+		}
 	}
 	return formatOf(client)
 }
@@ -223,6 +228,8 @@ type ClientChoice struct {
 	AppStoreID string `json:"app_store_id,omitempty"`
 	// AndroidPackage replaces the Android application id of the catalog (#271).
 	AndroidPackage string `json:"android_package,omitempty"`
+	// XHTTP gives the app its XHTTP format (ClientDef.XHTTPFormat).
+	XHTTP bool `json:"xhttp,omitempty"`
 }
 
 // androidPackageRe is the form of an Android application id.
@@ -334,7 +341,8 @@ func parseClientChoice(i int, raw map[string]json.RawMessage) (ClientChoice, err
 		return ClientChoice{}, fmt.Errorf("ENROLL_CONFIG: clients[%d] must be an object", i)
 	}
 	for k := range raw {
-		if k != "id" && k != "install" && k != "app_store_id" && k != "android_package" {
+		if k != "id" && k != "install" && k != "app_store_id" && k != "android_package" &&
+			k != "xhttp" {
 			if !keyNameRe.MatchString(k) {
 				k = "(a key with an unusual name)"
 			}
@@ -362,6 +370,18 @@ func parseClientChoice(i int, raw map[string]json.RawMessage) (ClientChoice, err
 				"must be an Android application id, for example com.example.app", i, id)
 		}
 		ch.AndroidPackage = s
+	}
+	if v, present := raw["xhttp"]; present {
+		var on *bool
+		if json.Unmarshal(v, &on) != nil || on == nil {
+			return ClientChoice{}, fmt.Errorf("ENROLL_CONFIG: clients[%d] %s: "+
+				"xhttp must be true or false", i, id)
+		}
+		if def, _ := ClientByID(id); *on && def.XHTTPFormat == "" {
+			return ClientChoice{}, fmt.Errorf("ENROLL_CONFIG: clients[%d] %s: "+
+				"this app has no xhttp setting", i, id)
+		}
+		ch.XHTTP = *on
 	}
 	if inst, present := raw["install"]; present {
 		m, err := parseInstall(inst)

@@ -1,7 +1,6 @@
 package enroll
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -207,46 +206,67 @@ func TestXHTTPShareLinks(t *testing.T) {
 	}
 }
 
+// happXHTTP is the site choice that turns XHTTP on for Happ.
+var happXHTTP = []ClientChoice{{ID: "shadowrocket"}, {ID: "happ", XHTTP: true}}
+
 func TestFormatForXHTTP(t *testing.T) {
+	on := xhttpCfg()
+	on.Clients = happXHTTP
 	for _, c := range Clients {
-		if got := formatFor(c, false); got != formatOf(c) {
-			t.Errorf("%s without XHTTP: %s", c, got)
+		// an XHTTP bridge alone changes no app: the site must turn it on
+		if got := xhttpCfg().formatFor(c); got != formatOf(c) {
+			t.Errorf("%s without the setting: %s", c, got)
 		}
 		want := formatOf(c)
 		if c == "happ" {
 			want = FormatURIXHTTP
 		}
-		if got := formatFor(c, true); got != want {
-			t.Errorf("%s with XHTTP: %s, want %s", c, got, want)
+		if got := on.formatFor(c); got != want {
+			t.Errorf("%s: %s, want %s", c, got, want)
 		}
 	}
 }
 
-// The plain subscription URL of a Happ device follows the approved bridges; a Shadowrocket one does not.
+func TestParseClientXHTTP(t *testing.T) {
+	got, err := parseClients(json.RawMessage(`[{"id":"happ","xhttp":true},{"id":"stash","xhttp":false}]`))
+	if err != nil || !got[0].XHTTP || got[1].XHTTP {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for _, bad := range []string{`[{"id":"happ","xhttp":"yes"}]`, `[{"id":"happ","xhttp":null}]`, `[{"id":"stash","xhttp":true}]`} {
+		if _, err := parseClients(json.RawMessage(bad)); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+}
+
+// The plain subscription URL, which the one-time link imports, follows the setting of the site.
 func TestXHTTPPlainSubscription(t *testing.T) {
 	f := newPubFx(t)
-	p := NewPublic(f.store, xhttpCfg())
-	for client, want := range map[string]bool{"happ": true, "shadowrocket": false} {
-		d, secret := f.newDevice("x", "y", client)
-		_ = d
-		rec := httptest.NewRecorder()
-		p.ServeHTTP(rec, httptest.NewRequest("GET", "/sub/"+secret, nil))
-		raw, err := base64.StdEncoding.DecodeString(rec.Body.String())
-		if rec.Code != 200 || err != nil || strings.Contains(string(raw), "type=xhttp") != want {
-			t.Errorf("%s: %d %v %s", client, rec.Code, err, raw)
+	for _, on := range []bool{false, true} {
+		cfg := xhttpCfg()
+		if on {
+			cfg.Clients = happXHTTP
+		}
+		p := NewPublic(f.store, cfg)
+		for _, client := range []string{"happ", "shadowrocket"} {
+			_, secret := f.newDevice("x", "y", client)
+			rec := httptest.NewRecorder()
+			p.ServeHTTP(rec, httptest.NewRequest("GET", "/sub/"+secret, nil))
+			raw, err := base64.StdEncoding.DecodeString(rec.Body.String())
+			if rec.Code != 200 || err != nil || strings.Contains(string(raw), "type=xhttp") != (on && client == "happ") {
+				t.Errorf("%s %v: %d %v %s", client, on, rec.Code, err, raw)
+			}
 		}
 	}
 }
 
-// The picker asks the approved bridges, not the fixed configuration, which has no discovered bridge.
 func TestXHTTPOnThePicker(t *testing.T) {
 	f := newSelfFx(t, SelfConfig{})
-	on := false
+	cfg := adminCfg
 	mux := http.NewServeMux()
 	srv := httptest.NewTLSServer(mux)
 	t.Cleanup(srv.Close)
-	(&SelfWeb{self: f.self, link: func() IngressConfig { return adminCfg },
-		xhttp: func(context.Context) bool { return on }}).Register(mux)
+	(&SelfWeb{self: f.self, link: func() IngressConfig { return cfg }}).Register(mux)
 	_ = f.self.users.RecordLogin("sub-1", "anna@example.test", true, "")
 	sid, _, _ := f.self.users.NewSession("sub-1", time.Hour)
 	d, _, _ := f.store.CreateDevice("Phone", "oidc:sub-1", "sing-box", adminFuture)
@@ -262,7 +282,10 @@ func TestXHTTPOnThePicker(t *testing.T) {
 		b, _ := io.ReadAll(resp.Body)
 		return string(b)
 	}
-	for _, on = range []bool{false, true} {
+	for _, on := range []bool{false, true} {
+		if on {
+			cfg.Clients = happXHTTP
+		}
 		for _, path := range []string{"?all=1", "/app/happ"} {
 			page := get(path)
 			if !strings.Contains(page, "happ://add/") || strings.Contains(page, secret+"/uri-xhttp") != on {

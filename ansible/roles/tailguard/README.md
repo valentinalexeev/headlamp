@@ -59,7 +59,7 @@ These variables have a default.
 
 | Variable | Default | Value |
 |---|---|---|
-| `tailguard_image` | `ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0` | A release `X.Y.Z` or a digest `@sha256:...`. The role refuses `latest`, `main` and an image without a tag. |
+| `tailguard_image` | `ghcr.io/valentinalexeev/headlamp/tailguard:0.23.1` | A release `X.Y.Z` or a digest `@sha256:...`. The role refuses `latest`, `main` and an image without a tag. |
 | `tailguard_image_archive` | `""` | A `docker save` archive of `tailguard_image` on the control machine. The role loads it and does not pull. |
 | `tailguard_dir` | `/opt/tailguard` | The directory on the host. Only root can read it. |
 | `tailguard_install_docker` | `true` | Install Docker when `docker compose version` fails. |

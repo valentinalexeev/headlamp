@@ -9,6 +9,17 @@ To upgrade more than one release, do the sections in order, from the oldest to t
 Each release has a section here before its tag (see [VERSIONING.md](VERSIONING.md)). A release with no site action
 says "No action required".
 
+## 0.23.2
+
+### The default tailguard image has the peer agent (#566)
+
+Only for a site with tailguard:
+
+1. Deploy headscale v0.29.8 first. The new image contains Tailscale 1.106.4.
+2. If your site sets `tailguard_image`, or has its own copy of the compose file, set the image to 0.23.1.
+3. Run the role, or `docker compose pull && docker compose up -d`. This starts the containers again, so the WireGuard
+   clients lose the connection for a short time.
+
 ## 0.23.1
 
 ### XHTTP links for Happ (#559)

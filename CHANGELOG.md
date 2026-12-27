@@ -2,6 +2,18 @@
 
 Notable changes, per [Keep a Changelog](https://keepachangelog.com). Versions follow [VERSIONING.md](VERSIONING.md).
 
+## 0.23.2 - 2026-12-27
+
+### Changed
+
+- node-control, gateway-controller (#566): **Go module updates.** node-control uses newer AWS SDK modules and `smithy-go` 1.32.1. gateway-controller uses `controller-runtime` 0.25.3,
+  `gateway-api` 1.7.1 and `k8s.io/*` 0.37.4.
+
+### Fixed
+
+- tailguard, ansible (#566): **The default tailguard image has the peer agent.** The role `tailguard` (`tailguard_image`) and `apps/tailguard/docker-compose.yml` use the image 0.23.1 (was 0.22.0). The
+  image 0.22.0 has no peer agent, so `tailguard_peer_agent_enabled` and `COMPOSE_PROFILES=peer-agent` did not work with it.
+
 ## 0.23.1 - 2026-12-27
 
 ### Changed

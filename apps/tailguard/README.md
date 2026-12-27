@@ -143,11 +143,11 @@ Put `apps/tailguard/` at `~/apps-tailguard` (sparse checkout or `scp -r`), then
 
 ```bash
 cd config
-docker run --rm --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0 genkey | tee srv.key | \
-  docker run --rm -i --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0 pubkey > srv.pub
-docker run --rm --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0 genkey | tee cli.key | \
-  docker run --rm -i --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0 pubkey > cli.pub
-docker run --rm --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.22.0 genpsk > psk.key
+docker run --rm --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.23.1 genkey | tee srv.key | \
+  docker run --rm -i --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.23.1 pubkey > srv.pub
+docker run --rm --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.23.1 genkey | tee cli.key | \
+  docker run --rm -i --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.23.1 pubkey > cli.pub
+docker run --rm --entrypoint wg ghcr.io/valentinalexeev/headlamp/tailguard:0.23.1 genpsk > psk.key
 cp wg0.conf.example wg0.conf
 # edit wg0.conf: PrivateKey=<srv.key>, [Peer] PublicKey=<cli.pub>, PresharedKey=<psk.key>
 chmod 600 wg0.conf

@@ -195,7 +195,7 @@ func (p *Public) subscription(w http.ResponseWriter, r *http.Request, secret str
 		cfg = p.profileCfg(r.Context())
 	}
 	if format == "" {
-		format = formatOf(d.Client)
+		format = formatFor(d.Client, cfg.anyXHTTP())
 	}
 	body, ctype, err := RenderFormat(cfg, *d, format)
 	if err != nil {

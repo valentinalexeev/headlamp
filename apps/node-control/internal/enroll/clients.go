@@ -22,6 +22,9 @@ const (
 	FormatClash   = "clash"    // Clash / mihomo (JSON, valid YAML)
 	FormatStash   = "stash"    // Stash's dialect of the Clash format
 	FormatURIList = "uri"      // base64 list of vless:// and hysteria2:// share links, one per line
+	// FormatURIXHTTP is FormatURIList plus the XHTTP links of the bridges behind an HTTP edge. It is
+	// a format of its own, so an app that cannot read an XHTTP link never gets one.
+	FormatURIXHTTP = "uri-xhttp"
 )
 
 // Platforms a client can run on, as detected from the browser.
@@ -45,10 +48,13 @@ var PlatformLabel = map[string]string{
 
 // ClientDef is one app of the catalog.
 type ClientDef struct {
-	ID        string   // the stored device client value and the key in enroll.json
-	Label     string   // the app's name, for buttons and the landing page
-	Format    string   // the profile format the app imports
-	Platforms []string // where the app runs
+	ID     string // the stored device client value and the key in enroll.json
+	Label  string // the app's name, for buttons and the landing page
+	Format string // the profile format the app imports
+	// XHTTPFormat is the format the app imports instead while a bridge offers XHTTP. "" when
+	// Format does not change: it carries XHTTP itself, or the app gets none.
+	XHTTPFormat string
+	Platforms   []string // where the app runs
 	// AppStoreID is the numeric id of the app in the Apple App Store, for the Smart App Banner of
 	// the app page (#271) and the default iOS store link. "" when the app has no iOS listing.
 	AppStoreID string
@@ -110,7 +116,8 @@ var Catalog = []ClientDef{
 	// subscription URL: Happ takes everything after the prefix as the URL, so the URL is not
 	// encoded. The link has no name: Happ names the subscription from the profile-title
 	// header, else from the host.
-	{ID: "happ", Label: "Happ", Format: FormatURIList, Landing: true, AppStoreID: "6504287215",
+	{ID: "happ", Label: "Happ", Format: FormatURIList, XHTTPFormat: FormatURIXHTTP, Landing: true,
+		AppStoreID:     "6504287215",
 		AndroidPackage: "com.happproxy", OnPlay: true,
 		Platforms: []string{
 			PlatformIOS, PlatformMacOS, PlatformAndroid, PlatformWindows, PlatformLinux,
@@ -193,8 +200,18 @@ func formatOf(client string) string {
 	return FormatSingBox
 }
 
+// formatFor is formatOf on a site where xhttp says whether a bridge offers XHTTP. An app with an
+// XHTTP format gets it only then, so the links of every other site stay as they are.
+func formatFor(client string, xhttp bool) string {
+	if def, ok := ClientByID(client); ok && def.XHTTPFormat != "" && xhttp {
+		return def.XHTTPFormat
+	}
+	return formatOf(client)
+}
+
 func validFormat(f string) bool {
-	return f == FormatSingBox || f == FormatClash || f == FormatStash || f == FormatURIList
+	return f == FormatSingBox || f == FormatClash || f == FormatStash || f == FormatURIList ||
+		f == FormatURIXHTTP
 }
 
 // ClientChoice is one app a site offers on the picker page, with where people get it per platform.

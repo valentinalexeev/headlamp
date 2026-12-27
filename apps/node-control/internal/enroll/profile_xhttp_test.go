@@ -1,9 +1,17 @@
 package enroll
 
 import (
+	"context"
+	"encoding/base64"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 const xEnc = "mlkem768x25519plus.native.0rtt.CLIENTHALFfake"
@@ -150,5 +158,116 @@ func TestXHTTPInfoAndFingerprint(t *testing.T) {
 	}
 	if old.fp == x.fp {
 		t.Fatal("adding XHTTP must need a new approval")
+	}
+}
+
+func uriLines(t *testing.T, cfg IngressConfig, format string) []string {
+	t.Helper()
+	b, _, err := RenderFormat(cfg, multiDevice(), format)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := base64.StdEncoding.DecodeString(string(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSpace(string(raw)), "\n")
+}
+
+// uri-xhttp is the plain list, unchanged, and then one XHTTP link per mode of each bridge that has it.
+func TestXHTTPShareLinks(t *testing.T) {
+	cfg, d := xhttpCfg(), multiDevice()
+	plain, all := uriLines(t, cfg, FormatURIList), uriLines(t, cfg, FormatURIXHTTP)
+	if len(all) != len(plain)+len(Modes) || strings.Join(all[:len(plain)], "\n") != strings.Join(plain, "\n") {
+		t.Fatalf("%d links, %d plain", len(all), len(plain))
+	}
+	for k, m := range Modes {
+		u, err := url.Parse(all[len(plain)+k])
+		if err != nil {
+			t.Fatal(err)
+		}
+		uuid, _ := cfg.UUIDFor(cfg.Ingresses[0], m, d.UUIDs[m])
+		if u.Scheme != "vless" || u.User.Username() != uuid || u.Host != "edge.example.com:443" || u.Fragment != m+"-ingress-1-xhttp" {
+			t.Fatalf("%s: %s", m, u)
+		}
+		q := u.Query()
+		for key, want := range map[string]string{"encryption": xEnc, "security": "tls", "sni": "edge.example.com",
+			"host": "edge.example.com", "alpn": "h2", "type": "xhttp", "path": "/abcdefabcdefabcdef12", "mode": "packet-up",
+			"extra": `{"uplinkHTTPMethod":"GET","uplinkDataPlacement":"header","uplinkDataKey":"X-Data","scMaxEachPostBytes":12000}`} {
+			if q.Get(key) != want {
+				t.Errorf("%s %s = %q, want %q", m, key, q.Get(key), want)
+			}
+		}
+		if q.Has("flow") {
+			t.Error("Vision does not run over XHTTP")
+		}
+	}
+	if a, b := uriLines(t, multiCfg, FormatURIList), uriLines(t, multiCfg, FormatURIXHTTP); strings.Join(a, "\n") != strings.Join(b, "\n") {
+		t.Fatal("the lists differ without an XHTTP bridge")
+	}
+}
+
+func TestFormatForXHTTP(t *testing.T) {
+	for _, c := range Clients {
+		if got := formatFor(c, false); got != formatOf(c) {
+			t.Errorf("%s without XHTTP: %s", c, got)
+		}
+		want := formatOf(c)
+		if c == "happ" {
+			want = FormatURIXHTTP
+		}
+		if got := formatFor(c, true); got != want {
+			t.Errorf("%s with XHTTP: %s, want %s", c, got, want)
+		}
+	}
+}
+
+// The plain subscription URL of a Happ device follows the approved bridges; a Shadowrocket one does not.
+func TestXHTTPPlainSubscription(t *testing.T) {
+	f := newPubFx(t)
+	p := NewPublic(f.store, xhttpCfg())
+	for client, want := range map[string]bool{"happ": true, "shadowrocket": false} {
+		d, secret := f.newDevice("x", "y", client)
+		_ = d
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(rec, httptest.NewRequest("GET", "/sub/"+secret, nil))
+		raw, err := base64.StdEncoding.DecodeString(rec.Body.String())
+		if rec.Code != 200 || err != nil || strings.Contains(string(raw), "type=xhttp") != want {
+			t.Errorf("%s: %d %v %s", client, rec.Code, err, raw)
+		}
+	}
+}
+
+// The picker asks the approved bridges, not the fixed configuration, which has no discovered bridge.
+func TestXHTTPOnThePicker(t *testing.T) {
+	f := newSelfFx(t, SelfConfig{})
+	on := false
+	mux := http.NewServeMux()
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	(&SelfWeb{self: f.self, link: func() IngressConfig { return adminCfg },
+		xhttp: func(context.Context) bool { return on }}).Register(mux)
+	_ = f.self.users.RecordLogin("sub-1", "anna@example.test", true, "")
+	sid, _, _ := f.self.users.NewSession("sub-1", time.Hour)
+	d, _, _ := f.store.CreateDevice("Phone", "oidc:sub-1", "sing-box", adminFuture)
+	secret, _ := f.store.SubscriptionSecret(d.ID)
+	get := func(path string) string {
+		req, _ := http.NewRequest("GET", srv.URL+"/me/devices/"+strconv.FormatInt(d.ID, 10)+path, nil)
+		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: sid})
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return string(b)
+	}
+	for _, on = range []bool{false, true} {
+		for _, path := range []string{"?all=1", "/app/happ"} {
+			page := get(path)
+			if !strings.Contains(page, "happ://add/") || strings.Contains(page, secret+"/uri-xhttp") != on {
+				t.Errorf("%s with XHTTP %v: wrong Happ link", path, on)
+			}
+		}
 	}
 }

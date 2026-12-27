@@ -801,7 +801,7 @@ The file gives one or more bridge nodes. Each entry is a bridge host with its ow
   - `node`: the tailnet name of the machine that runs the bridge, a lowercase DNS name. It is necessary when it is different from `name`. Otherwise, the stopped check, the online flag and the Nodes page match the bridge by name.
   - `intermittent`: `true` or `false`. The default is `false`. See "Intermittent bridges".
   - `hy2_port`: the UDP port of the Hysteria 2 inbound of the bridge (#110), 1-65535. Without it the bridge has no Hysteria 2. A discovered bridge publishes it in `/v1/info`.
-  - `xhttp`: the XHTTP inbound of the bridge behind an HTTP edge (#520). Its keys are `edge_host` (a DNS name) and `path` (`/` and 16-64 letters or digits). The optional `data_key` is an `X-` header name, default `X-Data`. The optional `max_each_post_bytes` is 1000-24000, default 12000. A discovered bridge publishes it in `/v1/info`. Only Clash profiles use it for now. Each mode then gets a fallback group: the direct bridge first, then the edge.
+  - `xhttp`: the XHTTP inbound of the bridge behind an HTTP edge (#520). Its keys are `edge_host` (a DNS name) and `path` (`/` and 16-64 letters or digits). The optional `data_key` is an `X-` header name, default `X-Data`. The optional `max_each_post_bytes` is 1000-24000, default 12000. A discovered bridge publishes it in `/v1/info`. Only Clash profiles and the `uri-xhttp` list of Happ use it. In a Clash profile, each mode then gets a fallback group: the direct bridge first, then the edge.
   - `tailnet_access`: `"off"`, `"all"` or `"grants"`. The default is `"off"`. See "Tailnet access through a bridge" and "Tailnet grants". Only `enroll.json` and the console can set it. A discovered bridge cannot give it to itself.
   - `group`: a neutral label, with the same pattern as `name` (#313). See "Bridge selection in device profiles".
 - `sni`, `short_id` and `public_key` must equal these values of the `reality-ingress` role: `reality_sni`, `reality_short_id` and the public half of `reality_private_key` (`xray x25519 -i <private>`). `port` must equal its `ingress_listen_port`.
@@ -1359,7 +1359,7 @@ node-control makes profiles and import links for the apps of a fixed catalog (#2
 | `clash` | Clash Mi | `clash` | `ios`, `macos`, `android`, `windows` | `6744321968` | `com.nebula.clashmi` |
 | `shadowrocket` | Shadowrocket | `uri` | `ios`, `macos` | `932747118` | |
 | `stash` | Stash | `stash` | `ios`, `macos` | `1596063349` | |
-| `happ` | Happ | `uri` | `ios`, `macos`, `android`, `windows`, `linux` | `6504287215` | `com.happproxy` (on Google Play) |
+| `happ` | Happ | `uri`, or `uri-xhttp` while a bridge offers XHTTP | `ios`, `macos`, `android`, `windows`, `linux` | `6504287215` | `com.happproxy` (on Google Play) |
 | `throne` | Throne | `uri` | `android`, `windows`, `macos`, `linux` | | `com.nb4a.throne` |
 
 - The `id` is also the `client` value of a device that an operator makes.
@@ -1377,6 +1377,7 @@ The formats are:
 | `clash` | The Clash (mihomo) profile, as JSON, which is also valid YAML. |
 | `stash` | The Clash profile with the field names of Stash: `sni` for the VLESS server name and `auth` for the Hysteria 2 password. |
 | `uri` | A base64 list of share links, one line for each link: a `vless://` link for each mode and bridge, and a `hysteria2://` link for each mode on a bridge with `hy2_port`. A link list has no groups, so the app shows each link and the person selects one. The name of each link is its tag, for example `auto-ingress-1-hy2`, never the device name. |
+| `uri-xhttp` | The `uri` list, and after it one `vless://` link for each mode of each bridge with `xhttp`, for example `auto-ingress-1-xhttp`. Without such a bridge it is the same as `uri`. |
 
 The `clients` key of `enroll.json` selects the apps of the app picker and gives a store link for each platform:
 
@@ -1396,6 +1397,15 @@ Happ reads both kinds of link of the `uri` format: VLESS Reality with `flow=xtls
 with `obfs=salamander`. The Hysteria 2 links need an xray-core with the Hysteria 2 outbound and the Salamander mask
 (`finalmask`). The bridges use the same core (26.10 or later). On an older Happ, only the VLESS links work. Happ names
 the subscription after the link host, because its link has no name.
+
+While an approved bridge offers XHTTP, Happ gets the `uri-xhttp` format:
+
+- The XHTTP links go through the HTTP edge. They are at the end of the list. Happ does not change to them by itself: when
+  the direct links do not work, the person selects a link with the name `<mode>-<bridge>-xhttp`.
+- A subscription that a person added from the app picker before the bridge had XHTTP stays on `uri`. The person must add
+  it again from the picker. The plain URL `/sub/<secret>` of a `happ` device changes by itself at the next update.
+- The link needs an app with VLESS Encryption and with XHTTP uploads by GET in a header (the `extra` parameter). Update
+  Happ before you use it.
 
 Throne (#295) is a sing-box client for Windows, macOS, Linux and Android. It has no iOS app, so the picker does not
 show it on an iPhone. Its import link is `throne://addsub/<Base64>`: the standard Base64 of

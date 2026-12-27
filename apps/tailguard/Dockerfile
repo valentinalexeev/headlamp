@@ -5,7 +5,7 @@
 #   docker build --build-arg TSVERSION=$(cat ../../TAILSCALE_VERSION) -t tailguard .
 ARG TSVERSION=1.106.4
 
-FROM alpine:3.24 AS tailscale
+FROM alpine:3.25 AS tailscale
 ARG TSVERSION
 ARG TARGETARCH
 WORKDIR /app

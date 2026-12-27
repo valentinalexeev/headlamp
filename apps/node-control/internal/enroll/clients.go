@@ -22,6 +22,9 @@ const (
 	FormatClash   = "clash"    // Clash / mihomo (JSON, valid YAML)
 	FormatStash   = "stash"    // Stash's dialect of the Clash format
 	FormatURIList = "uri"      // base64 list of vless:// and hysteria2:// share links, one per line
+	// FormatURIXHTTP is FormatURIList plus the XHTTP links of the bridges behind an HTTP edge. It
+	// is a format of its own, so an app that cannot read an XHTTP link never gets one.
+	FormatURIXHTTP = "uri-xhttp"
 )
 
 // Platforms a client can run on, as detected from the browser.
@@ -45,10 +48,13 @@ var PlatformLabel = map[string]string{
 
 // ClientDef is one app of the catalog.
 type ClientDef struct {
-	ID        string   // the stored device client value and the key in enroll.json
-	Label     string   // the app's name, for buttons and the landing page
-	Format    string   // the profile format the app imports
-	Platforms []string // where the app runs
+	ID     string // the stored device client value and the key in enroll.json
+	Label  string // the app's name, for buttons and the landing page
+	Format string // the profile format the app imports
+	// XHTTPFormat is the format the app imports instead when the site sets "xhttp" for it. "" when
+	// the app has no such choice: Format carries XHTTP itself, or the app gets none.
+	XHTTPFormat string
+	Platforms   []string // where the app runs
 	// AppStoreID is the numeric id of the app in the Apple App Store, for the Smart App Banner of
 	// the app page (#271) and the default iOS store link. "" when the app has no iOS listing.
 	AppStoreID string
@@ -110,7 +116,8 @@ var Catalog = []ClientDef{
 	// subscription URL: Happ takes everything after the prefix as the URL, so the URL is not
 	// encoded. The link has no name: Happ names the subscription from the profile-title
 	// header, else from the host.
-	{ID: "happ", Label: "Happ", Format: FormatURIList, Landing: true, AppStoreID: "6504287215",
+	{ID: "happ", Label: "Happ", Format: FormatURIList, XHTTPFormat: FormatURIXHTTP, Landing: true,
+		AppStoreID:     "6504287215",
 		AndroidPackage: "com.happproxy", OnPlay: true,
 		Platforms: []string{
 			PlatformIOS, PlatformMacOS, PlatformAndroid, PlatformWindows, PlatformLinux,
@@ -193,8 +200,23 @@ func formatOf(client string) string {
 	return FormatSingBox
 }
 
+// formatFor is the profile format of an app on this site: formatOf, or the XHTTP format of the app
+// when the site turned it on. That format equals the other one while no bridge offers XHTTP, so a
+// link made at any time stays right.
+func (c IngressConfig) formatFor(client string) string {
+	for _, ch := range c.Clients {
+		if ch.ID == client && ch.XHTTP {
+			if def, ok := ClientByID(client); ok && def.XHTTPFormat != "" {
+				return def.XHTTPFormat
+			}
+		}
+	}
+	return formatOf(client)
+}
+
 func validFormat(f string) bool {
-	return f == FormatSingBox || f == FormatClash || f == FormatStash || f == FormatURIList
+	return f == FormatSingBox || f == FormatClash || f == FormatStash || f == FormatURIList ||
+		f == FormatURIXHTTP
 }
 
 // ClientChoice is one app a site offers on the picker page, with where people get it per platform.
@@ -206,6 +228,8 @@ type ClientChoice struct {
 	AppStoreID string `json:"app_store_id,omitempty"`
 	// AndroidPackage replaces the Android application id of the catalog (#271).
 	AndroidPackage string `json:"android_package,omitempty"`
+	// XHTTP gives the app its XHTTP format (ClientDef.XHTTPFormat).
+	XHTTP bool `json:"xhttp,omitempty"`
 }
 
 // androidPackageRe is the form of an Android application id.
@@ -311,13 +335,16 @@ func parseClients(v json.RawMessage) ([]ClientChoice, error) {
 	return out, nil
 }
 
+// clientKeys are the keys of an entry of enroll.json "clients".
+var clientKeys = []string{"id", "install", "app_store_id", "android_package", "xhttp"}
+
 // parseClientChoice reads one entry of enroll.json "clients".
 func parseClientChoice(i int, raw map[string]json.RawMessage) (ClientChoice, error) {
 	if raw == nil {
 		return ClientChoice{}, fmt.Errorf("ENROLL_CONFIG: clients[%d] must be an object", i)
 	}
 	for k := range raw {
-		if k != "id" && k != "install" && k != "app_store_id" && k != "android_package" {
+		if !slices.Contains(clientKeys, k) {
 			if !keyNameRe.MatchString(k) {
 				k = "(a key with an unusual name)"
 			}
@@ -346,6 +373,13 @@ func parseClientChoice(i int, raw map[string]json.RawMessage) (ClientChoice, err
 		}
 		ch.AndroidPackage = s
 	}
+	if v, present := raw["xhttp"]; present {
+		on, err := parseClientXHTTP(id, v)
+		if err != nil {
+			return ClientChoice{}, fmt.Errorf("ENROLL_CONFIG: clients[%d] %s: %w", i, id, err)
+		}
+		ch.XHTTP = on
+	}
 	if inst, present := raw["install"]; present {
 		m, err := parseInstall(inst)
 		if err != nil {
@@ -354,6 +388,18 @@ func parseClientChoice(i int, raw map[string]json.RawMessage) (ClientChoice, err
 		ch.Install = m
 	}
 	return ch, nil
+}
+
+// parseClientXHTTP reads the "xhttp" setting of a clients entry.
+func parseClientXHTTP(id string, v json.RawMessage) (bool, error) {
+	var on *bool
+	if json.Unmarshal(v, &on) != nil || on == nil {
+		return false, errors.New("xhttp must be true or false")
+	}
+	if def, _ := ClientByID(id); *on && def.XHTTPFormat == "" {
+		return false, errors.New("this app has no xhttp setting")
+	}
+	return *on, nil
 }
 
 // maxStoreURL bounds a store link of enroll.json.

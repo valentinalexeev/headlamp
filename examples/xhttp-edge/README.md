@@ -9,7 +9,9 @@ client -> edge (TLS) -> bridge:443 -> Reality fallback -> Caddy -> xhttp-in on l
 ```
 
 The bridge side is in the `reality-ingress` README, section "XHTTP behind an HTTP edge". The credentials, modes,
-blocks and revocation of the bridge apply to XHTTP too. node-control puts XHTTP into the Clash profiles only.
+blocks and revocation of the bridge apply to XHTTP too. node-control puts XHTTP
+into the Clash profiles. With `"xhttp": true` for Happ in `enroll.json`, it also adds XHTTP links to the list of Happ.
+In Happ, the person selects the XHTTP link.
 
 ## Before you start
 

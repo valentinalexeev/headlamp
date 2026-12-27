@@ -49,7 +49,7 @@ func TestEdgePathsMatchThePublicRoutes(t *testing.T) {
 		"/me/devices/12/revoke", "/me/devices/12/extend", "/me/devices/12/app/sing-box", "/me/logout", "/me/icons/sing-box",
 		"/i/" + hex,
 		"/s/style.css", "/s/fonts/ibm-plex-sans-latin-400-normal.woff2"}
-	for _, format := range []string{FormatSingBox, FormatClash, FormatStash, FormatURIList} {
+	for _, format := range []string{FormatSingBox, FormatClash, FormatStash, FormatURIList, FormatURIXHTTP} {
 		served = append(served, "/sub/abc/"+format)
 	}
 	for _, p := range served {

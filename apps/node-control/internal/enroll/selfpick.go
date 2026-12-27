@@ -96,7 +96,7 @@ func (s *SelfWeb) renderPick(
 		}
 		_, icon := s.icons[def.ID]
 		app := pickApp{ID: def.ID, Label: def.Label, Icon: icon,
-			Href: importHref(def, FormatURL(subURL, def.Format), link.ProfileName)}
+			Href: importHref(def, FormatURL(subURL, link.formatFor(def.ID)), link.ProfileName)}
 		installs := ch.installLinks()
 		switch {
 		case platform == PlatformIOS && ch.StoreID() != "":
@@ -110,7 +110,7 @@ func (s *SelfWeb) renderPick(
 				fallback = "https://" + link.Link().Host + "/me/devices/" +
 					strconv.FormatInt(d.ID, 10) + "?missing=" + def.ID
 			}
-			imp := def.Link(FormatURL(subURL, def.Format), link.ProfileName)
+			imp := def.Link(FormatURL(subURL, link.formatFor(def.ID)), link.ProfileName)
 			app.Direct, app.Href = app.Href, intentHref(intentLink(imp, ch.Package(), fallback))
 		}
 		if r.URL.Query().Get("missing") == def.ID {
@@ -240,7 +240,7 @@ func (s *SelfWeb) appPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	feed := FormatURL(SubURL(link, secret), def.Format)
+	feed := FormatURL(SubURL(link, secret), link.formatFor(def.ID))
 	imp := def.Link(feed, link.ProfileName)
 	_, icon := s.icons[def.ID]
 	v := appView{DeviceID: d.ID, Name: d.Name, ID: def.ID, Label: def.Label, Icon: icon,

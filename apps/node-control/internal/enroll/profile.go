@@ -228,8 +228,8 @@ func (c IngressConfig) anyXHTTP() bool {
 }
 
 // withoutXHTTP is the configuration for the formats that do not carry XHTTP (#520): sing-box
-// (upstream has no XHTTP), Stash and the link list (not every app on them reads it, and one unknown
-// entry can break the whole profile). Their profiles stay exactly as before.
+// (upstream has no XHTTP), Stash and the plain link list (not every app on them reads it, and one
+// unknown entry can break the whole profile). Their profiles stay exactly as before.
 func (c IngressConfig) withoutXHTTP() IngressConfig {
 	if !c.anyXHTTP() {
 		return c
@@ -501,11 +501,18 @@ func hy2Outbound(mode string, i Ingress, uuid string) obj {
 // the person picks one. The fragment of each link is its tag (mode and bridge), never the device
 // name.
 func RenderURIList(cfg IngressConfig, d Device) ([]byte, error) {
+	return renderURIs(cfg.withoutXHTTP(), d)
+}
+
+// RenderURIListXHTTP is RenderURIList followed by one vless:// link per mode for each bridge with
+// XHTTP. They come last, so the direct links keep their places in the app's list.
+func RenderURIListXHTTP(cfg IngressConfig, d Device) ([]byte, error) { return renderURIs(cfg, d) }
+
+func renderURIs(cfg IngressConfig, d Device) ([]byte, error) {
 	if err := checkModes(d); err != nil {
 		return nil, err
 	}
-	cfg = cfg.withoutXHTTP()
-	var lines []string
+	var lines, edge []string
 	for _, m := range Modes {
 		for _, i := range cfg.Ingresses {
 			uuid, err := cfg.UUIDFor(i, m, d.UUIDs[m])
@@ -525,12 +532,48 @@ func RenderURIList(cfg IngressConfig, d Device) ([]byte, error) {
 				tag := quote(hy2Tag(m, i))
 				lines = append(lines, "hysteria2://"+quote(uuid)+"@"+addr+"/?"+q+"#"+tag)
 			}
+			if i.hasXHTTP() {
+				l, err := xhttpLink(m, i, uuid)
+				if err != nil {
+					return nil, err
+				}
+				edge = append(edge, l)
+			}
 		}
 	}
+	lines = append(lines, edge...)
 	plain := strings.Join(lines, "\n") + "\n"
 	out := make([]byte, base64.StdEncoding.EncodedLen(len(plain)))
 	base64.StdEncoding.Encode(out, []byte(plain))
 	return out, nil
+}
+
+// edgePort is the port of the HTTP edge.
+const edgePort = 443
+
+// xhttpExtra is the "extra" parameter of an XHTTP share link: the xhttpSettings of xray-core that
+// have no parameter of their own. The names and values are those of the bridge's inbound.
+type xhttpExtra struct {
+	UplinkHTTPMethod    string `json:"uplinkHTTPMethod"`
+	UplinkDataPlacement string `json:"uplinkDataPlacement"`
+	UplinkDataKey       string `json:"uplinkDataKey"`
+	ScMaxEachPostBytes  int    `json:"scMaxEachPostBytes"`
+}
+
+// xhttpLink is the share link of one mode's XHTTP outbound on one bridge, with the settings of
+// clashXHTTP. The parameters are those of the VLESS link proposal
+// (https://github.com/XTLS/Xray-core/discussions/716).
+func xhttpLink(mode string, i Ingress, uuid string) (string, error) {
+	x := i.XHTTP
+	extra, err := json.Marshal(xhttpExtra{"GET", "header", x.DataKey, x.MaxEachPostBytes})
+	if err != nil {
+		return "", err
+	}
+	q := "encryption=" + quote(x.Enc) + "&security=tls&sni=" + quote(x.EdgeHost) +
+		"&fp=chrome&alpn=h2&type=xhttp&host=" + quote(x.EdgeHost) + "&path=" + quote(x.Path) +
+		"&mode=packet-up&extra=" + quote(string(extra))
+	return "vless://" + uuid + "@" + hostPort(x.EdgeHost, edgePort) + "?" + q +
+		"#" + quote(xhttpTag(mode, i)), nil
 }
 
 func hostPort(host string, port int) string { return net.JoinHostPort(host, strconv.Itoa(port)) }
@@ -548,6 +591,9 @@ func RenderFormat(cfg IngressConfig, d Device, format string) (
 		return body, "text/yaml; charset=utf-8", err
 	case FormatURIList:
 		body, err = RenderURIList(cfg, d)
+		return body, "text/plain; charset=utf-8", err
+	case FormatURIXHTTP:
+		body, err = RenderURIListXHTTP(cfg, d)
 		return body, "text/plain; charset=utf-8", err
 	case FormatSingBox:
 		body, err = RenderProfile(cfg, d)

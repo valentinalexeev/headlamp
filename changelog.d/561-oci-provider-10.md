@@ -3,7 +3,6 @@ issue: 561
 type: task
 section: Changed
 status: done
-breaking: true
 title: The OCI module needs the OCI provider 10
 components: [terraform]
 ---

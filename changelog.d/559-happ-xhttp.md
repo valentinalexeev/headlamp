@@ -1,7 +1,7 @@
 ---
 issue: 559
-type: feature
-section: Added
+type: fix
+section: Changed
 status: done
 title: XHTTP links for Happ
 components: [node-control, reality-ingress]

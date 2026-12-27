@@ -238,7 +238,7 @@ func TestTaggedNodeSecondLogin(t *testing.T) {
 	// The node: the pinned tailscale on Alpine, userspace networking, for the host architecture.
 	dir := t.TempDir()
 	arch := map[string]string{"amd64": "amd64", "arm64": "arm64"}[runtime.GOARCH]
-	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte(`FROM alpine:3.24
+	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte(`FROM alpine:3.25
 ARG V
 ARG A
 RUN wget -q https://pkgs.tailscale.com/stable/tailscale_${V}_${A}.tgz && tar xzf tailscale_${V}_${A}.tgz && \

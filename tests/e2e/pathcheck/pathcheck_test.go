@@ -289,7 +289,7 @@ func TestBridgePathFaults(t *testing.T) {
 WORKDIR /src
 COPY . .
 RUN CGO_ENABLED=0 GOFLAGS=-mod=mod go build -trimpath -o /ingress-agent ./cmd/ingress-agent
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache nftables iptables iproute2 iproute2-tc dnsmasq curl python3
 COPY --from=build /ingress-agent /usr/local/bin/ingress-agent
 `, 0o644)

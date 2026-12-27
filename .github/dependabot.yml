@@ -11,6 +11,7 @@ updates:
   - package-ecosystem: gomod
     directories:
       - /apps/funnel-ingress
+      - /apps/gateway-controller
       - /apps/ingress-agent
       - /apps/node-control
       - /apps/task-runner
@@ -30,6 +31,7 @@ updates:
       - /ansible/tests/os-matrix
       - /apps/exit-node
       - /apps/funnel-ingress
+      - /apps/gateway-controller
       - /apps/headscale
       - /apps/node-control
       - /apps/tailnet-connector

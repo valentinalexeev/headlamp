@@ -2,6 +2,54 @@
 
 Notable changes, per [Keep a Changelog](https://keepachangelog.com). Versions follow [VERSIONING.md](VERSIONING.md).
 
+## 0.23.0 - 2026-12-27
+
+### Added
+
+- node-control, tailguard, ansible (#393): **node-control manages the WireGuard peers of tailguard nodes.** node-control can manage the WireGuard peers of tailguard nodes (off by default: set `TAILGUARD_DB`). Each peer has an
+  owner, an expiry, revoke, rotate and audit entries; client keys are derived from `ENROLL_SECRET_KEY` (no private key
+  is stored), or the client brings its own public key. The new `tailguard-peer-agent` in the tailguard image pulls the
+  peer set over the tailnet (node known by WhoIs and `TAILGUARD_TAG`, approval of its server key), applies it with
+  `wg set`, and removes expired peers also when node-control is down. Turn it on with `COMPOSE_PROFILES=peer-agent` and
+  `TG_PEERS_URL`, or `tailguard_peer_agent_enabled` in the role. See "WireGuard peers of tailguard nodes" in
+  `apps/node-control/README.md` and "Peers from node-control" in `apps/tailguard/README.md`.
+
+- reality-ingress, ingress-agent, node-control (#520): **XHTTP inbound on a bridge, for clients behind an HTTP edge.** `reality-ingress` can add an XHTTP inbound for clients that reach a bridge only through an HTTP edge. It is off by
+  default (`xhttp_enabled`). The edge reaches the bridge on port 443, and Caddy passes the XHTTP path to xray. The
+  agent adds every credential to the new inbound and publishes `xhttp` in `/v1/info`. See "XHTTP behind an HTTP edge"
+  in the role README.
+
+  `node-control` reads the `xhttp` key of a bridge and offers it in Clash profiles only, as a fallback after the direct
+  bridge.
+
+- (#520): **Example for the HTTP edge in front of an XHTTP bridge.** `examples/xhttp-edge/` describes the edge for XHTTP: what it must do, a Terraform that renders its settings and
+  the bridge variables from one set of values, and the errors you can see.
+
+- node-control (#528): **Warn about tailnet nodes ahead of the tailscale pin.** Attention and the Fleet page now warn about a node on a newer tailscale minor release than the pin, with the status
+  `ahead`. For a server (tagged node), it is also a problem in `/fleet.json`, so `fleet-check.sh` fails. A person's
+  device is only a note there. The pinned headscale is tested only with the pinned tailscale. Personal devices
+  update themselves, so they can get ahead of it, as Tailscale 1.106 did with headscale v0.29.7 (#515). A later patch of
+  the pinned minor release is still `newer`, with no warning.
+
+### Changed
+
+- exit-node, node-control, funnel-ingress, tailnet-connector, tailguard, ansible (#514): **Tailscale pin 1.106.4.** The tailscale pin `TAILSCALE_VERSION` is now `1.106.4` (was `1.104.7`). The exit-node, node-control, funnel-ingress,
+  funnel-sidecar, tailnet-connector and tailguard images use this version. So do the `tailscale.com` Go module, the
+  Ansible `tailscale` role default and the `tailnet-connector` chart `appVersion`. The e2e harnesses run
+  `tailscale/tailscale:v1.106.4` clients.
+
+### Fixed
+
+- compose (#514): **The compose edge starts without PATHCHECK_BLOB_PATH.** The compose control edge failed to start without `PATHCHECK_BLOB_PATH`, with "File to import not found: pathcheck-".
+  Compose passes `PATHCHECK` as an empty value, not an unset one, so Caddy did not use the default `off`. The Caddyfile
+  now has an empty `pathcheck-` snippet too.
+
+### Security
+
+- reality-ingress (#532): **The bridge's nftables backstop drops connections from xray to the host's own addresses.** The `ingress_guard` backstop now drops every connection from the `xray` user to an address of the bridge itself
+  (`fib daddr type local`). Before, a client could reach a service that listens on all addresses through the
+  bridge's public IPv4 or IPv6 address. The loopback ports that xray needs stay open.
+
 ## 0.22.2 - 2026-12-24
 
 ### Security

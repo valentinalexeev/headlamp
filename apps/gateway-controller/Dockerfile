@@ -14,7 +14,7 @@ COPY internal ./internal
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w" \
   -o /out/gateway-controller ./cmd/gateway-controller
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN adduser -D -u 10001 controller
 COPY --from=build /out/gateway-controller /usr/local/bin/gateway-controller
 USER 10001

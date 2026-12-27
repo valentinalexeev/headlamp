@@ -1,2 +1,4 @@
 # <full commit hash> <type>: corrects the type of a commit on main for scripts/check-release.sh (see VERSIONING.md).
 238a9991c1887f56f59f3ea17a11c19468e76ffe fix
+c65a3744c12db06d3cc197c1fca6c2a4434bc037 fix
+df47a208a194fde40915489ca4f3388ab3805f6e fix

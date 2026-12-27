@@ -9,6 +9,30 @@ To upgrade more than one release, do the sections in order, from the oldest to t
 Each release has a section here before its tag (see [VERSIONING.md](VERSIONING.md)). A release with no site action
 says "No action required".
 
+## 0.23.1
+
+### XHTTP links for Happ (#559)
+
+Only if you turn on `xhttp` for Happ. Keep this sequence:
+
+1. Update each front that serves `link_host`. Copy the new `enroll-paths.caddy` (`examples/compose/control`:
+   `caddy/enroll-paths.caddy`, then `docker compose up -d --force-recreate edge`), or run the `reality-ingress` role on
+   each bridge.
+2. Update node-control. An older node-control does not start with the `xhttp` key in `clients`.
+3. Open `https://<link_host>/sub/<secret>/uri-xhttp` of a test device. The status must be 200.
+4. Do the steps for Happ in the node-control README.
+
+Before a rollback to an older node-control, remove `xhttp` from the `happ` entry. The older version answers 404 to a
+saved `uri-xhttp` subscription, so the people must add Happ again.
+
+### The OCI module needs the OCI provider 10 (#561)
+
+Only for a site that uses the module `exit-node-vm/oci`:
+
+1. In the root `versions.tf`, set `oci = { source = "oracle/oci", version = "~> 10.1" }`.
+2. Run `terraform init -upgrade`. Commit the new `.terraform.lock.hcl`.
+3. Run `terraform plan` and read it before you apply. If the plan replaces an instance, stop and open an issue.
+
 ## 0.23.0
 
 ### Tailscale pin 1.106.4 (#514)

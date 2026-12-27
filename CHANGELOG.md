@@ -2,6 +2,19 @@
 
 Notable changes, per [Keep a Changelog](https://keepachangelog.com). Versions follow [VERSIONING.md](VERSIONING.md).
 
+## 0.23.1 - 2026-12-27
+
+### Changed
+
+- node-control, reality-ingress (#559): **XHTTP links for Happ.** With `"xhttp": true` in the `happ` entry of `clients` in `enroll.json`, Happ gets the new profile format `uri-xhttp`: the
+  `uri` list, and then one XHTTP link for each mode of each bridge with `xhttp`. The person selects an XHTTP link by hand.
+  The default is off, and no other app changes. See "Client apps and profile formats" in the node-control README.
+
+- exit-node, funnel-ingress, gateway-controller, node-control, tailnet-connector (#561): **The images use Alpine 3.25.** The base image of these components is Alpine 3.25 (was 3.24). node-control also uses `smithy-go` 1.32.0.
+
+- terraform (#561): **The OCI module needs the OCI provider 10.** The Terraform module `exit-node-vm/oci` now needs `oracle/oci ~> 10.1` (was `~> 9.12`). A root stack that pins the
+  old major version cannot init. The pins in `examples/private-repo/terraform/versions.tf` agree with the modules again.
+
 ## 0.23.0 - 2026-12-27
 
 ### Added

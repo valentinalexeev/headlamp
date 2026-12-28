@@ -215,6 +215,10 @@ reality_dns01() {
   ANSIBLE_OS_VARS="$vars" play "$r" dns01-again && grep -qE 'changed=0 +unreachable=0 +failed=0' "$T/$r-dns01-again.log" \
     || bad "the second run changed something or failed" dns01-again
 
+  # The Caddyfile check of the role depends on this: systemd-run gives the result of a oneshot unit, also without D-Bus.
+  sh_in 'systemd-run --quiet --collect --property=Type=oneshot true' || bad "systemd-run fails for a command that passes"
+  sh_in 'systemd-run --quiet --collect --property=Type=oneshot false' 2>/dev/null && bad "systemd-run does not report a failed command"
+
   # The official binary (the sha256 of the role defaults) under another image name: only the check on the host sees it.
   grep -vE '^caddy_image_sha256:|^  (amd64|arm64):' "$vars" | sed "s|^caddy_image:.*|caddy_image: registry.invalid/caddy@sha256:$(printf '0%.0s' $(seq 64))|" \
     > "$T/no-plugin.yml"

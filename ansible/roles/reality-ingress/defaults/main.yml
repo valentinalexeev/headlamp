@@ -4,8 +4,25 @@
 # early if they are missing. Real values live in the private repo / vault.
 
 # Public hostname of the ingress (REQUIRED). It must resolve to this host:
-# Let's Encrypt validates it over HTTP-01 on port 80.
+# Let's Encrypt validates it over HTTP-01 on port 80 (the default; see reality_acme_challenge).
 ingress_host: ""
+
+# How Caddy proves the name to the CA (#568). http-01 (default) needs port 80 open to the whole internet.
+# dns-01 needs no inbound port: Caddy writes a TXT record at the DNS provider. It needs a Caddy with the DNS
+# plugins: set caddy_image and caddy_image_sha256 to the caddy-dns image (README, "ACME DNS-01").
+reality_acme_challenge: http-01
+# googleclouddns, route53, cloudflare or rfc2136 (files/caddy-dns/). REQUIRED with dns-01.
+reality_acme_dns_provider: ""
+# Settings and credentials of the provider (vault): a map with the variable names of the compose edge (edge.env), for
+# example {CLOUDFLARE_API_TOKEN: "..."}. Written to acme-dns.env (root, 0600), which only systemd reads.
+reality_acme_dns_env: {}
+# googleclouddns only, optional (vault): the JSON key of a service account. Empty = the service account of the VM.
+reality_acme_dns_credentials: ""
+# Optional: the full name of the TXT record to write instead of _acme-challenge.<ingress_host>. Make
+# _acme-challenge.<ingress_host> a CNAME to it. The credentials then need only that zone.
+reality_acme_dns_override_domain: ""
+# Optional: DNS resolvers for the check that the TXT record is visible. Empty = the resolvers of the host.
+reality_acme_dns_resolvers: []
 # Public port of the Reality inbound.
 ingress_listen_port: 443
 
@@ -35,6 +52,9 @@ hy2_obfs_password: ""
 hy2_tls_dir: /etc/xray/tls
 # How often the certificate copy runs (systemd time span). Caddy renews about 30 days before expiry.
 hy2_cert_sync_interval: 6h
+# How many times, 10 seconds apart, the role looks for the first certificate. DNS-01 can take longer: a DNS change
+# must become visible, and Caddy waits 1 to 2 minutes after a failed order.
+hy2_cert_wait_retries: "{{ 60 if reality_acme_challenge == 'dns-01' else 12 }}"
 
 # XHTTP inbound (#520), for clients that reach this bridge only through an HTTP edge (a reverse proxy or content
 # delivery network). Off by default. The edge connects to ingress_host:443 with TLS. Reality does not accept

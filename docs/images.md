@@ -1,6 +1,6 @@
 # Container images and how they fit together
 
-CI publishes nine images to `ghcr.io/valentinalexeev/headlamp/<image>`. A few more parts run directly on hosts. Together they make up a self-hosted tailnet: a control server, exit nodes, an admin console and optional public ingress. This page says what each image does, where it runs and what it needs from you.
+CI publishes ten images to `ghcr.io/valentinalexeev/headlamp/<image>`. A few more parts run directly on hosts. Together they make up a self-hosted tailnet: a control server, exit nodes, an admin console and optional public ingress. This page says what each image does, where it runs and what it needs from you.
 
 For tags and release rules, see [`VERSIONING.md`](../VERSIONING.md). The list CI builds from is [`.github/components.json`](../.github/components.json).
 
@@ -53,6 +53,7 @@ Every node, image or not, joins the tailnet through headscale. `exit-node`, `nod
 | `task-runner-browser` | The Chromium and Playwright container each scheduled browser check runs in | On a VM, started by task-runner under rootless podman | Only for tasks and browser sessions |
 | `tailnet-connector` | tailscale at the repo pin, for the Helm chart `charts/tailnet-connector`: a subnet router for a Kubernetes cluster. Published for `linux/amd64` and `linux/arm64` | A Deployment in the cluster, in userspace mode, with no special privileges | Only for Kubernetes clusters that the tailnet must reach |
 | `gateway-controller` | A Kubernetes controller for the Helm chart `charts/gateway-controller`. It reads Gateway API resources and runs one `funnel-sidecar` for each `Gateway`. Published for `linux/amd64` and `linux/arm64` | A Deployment in the cluster, with no special privileges | Only to publish Kubernetes Services from Gateway API resources |
+| `caddy-dns` | The official Caddy with four DNS plugins (`googleclouddns`, `route53`, `cloudflare`, `rfc2136`), for ACME DNS-01. CI builds it from `examples/compose/control/caddy/Dockerfile`. Published for `linux/amd64` and `linux/arm64` | Not as a container: the `reality-ingress` role takes the `caddy` binary from it for a bridge | Only for a bridge with `reality_acme_challenge: dns-01` |
 | `tailguard` | A WireGuard server for plain WireGuard devices, such as a home router. Their traffic leaves through a tailnet exit node. It is the upstream tailguard image at a pinned digest, with tailscale at the repo pin, the sidecar scripts of `apps/tailguard` and the optional peer agent that pulls the WireGuard peers from node-control | A container with `NET_ADMIN`, `/dev/net/tun` and forwarding on, on a Docker host. You run it with `apps/tailguard/docker-compose.yml` | Only for plain WireGuard devices |
 
 ### What each one needs
@@ -69,6 +70,7 @@ The images are generic. Where a site's settings belong they hold placeholders, o
 | `task-runner-browser` | Nothing: the caller sends each script | None: each container is thrown away |
 | `tailnet-connector` | A tagged ephemeral pre-auth key in a Secret, and the routes in the chart values | Its tailscale identity, in a Kubernetes Secret |
 | `gateway-controller` | The chart values. Each `Gateway` names a Secret with a key that you make in node-control | None: the state is in the Kubernetes objects |
+| `caddy-dns` | The `reality_acme_dns_*` variables of the role | None in the image: the bridge keeps its certificates in `/var/lib/caddy-ingress` |
 | `tailguard` | `.env` and `config/wg0.conf` (see `apps/tailguard/README.md`) | Its tailscale identity, in `state/` on the host; with the peer agent, its peers in `peers/` |
 
 Each app's README has the full settings.

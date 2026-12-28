@@ -1,0 +1,71 @@
+---
+# Checks of the ACME challenge settings (#568), included by preflight.yml. tests/test_acme.py runs this file alone.
+- name: Check the ACME challenge
+  ansible.builtin.assert:
+    that:
+      - reality_acme_challenge in ['http-01', 'dns-01']
+      - hy2_cert_wait_retries | int >= 1
+    fail_msg: >-
+      reality-ingress: reality_acme_challenge must be http-01 (default) or dns-01, and hy2_cert_wait_retries at
+      least 1. Got reality_acme_challenge='{{ reality_acme_challenge }}'.
+    quiet: true
+
+- name: Check the ACME DNS-01 settings
+  ansible.builtin.assert:
+    that:
+      - reality_acme_dns_provider in ['googleclouddns', 'route53', 'cloudflare', 'rfc2136']
+      - reality_acme_dns_override_domain is regex('^([A-Za-z0-9_]([A-Za-z0-9_.-]*[A-Za-z0-9])?)?\\Z')
+      - reality_acme_dns_resolvers is not string
+      - reality_acme_dns_resolvers | reject('match', '^[A-Za-z0-9.:\\[\\]-]+\\Z') | list | length == 0
+    fail_msg: >-
+      reality-ingress: with reality_acme_challenge dns-01, reality_acme_dns_provider must be googleclouddns, route53,
+      cloudflare or rfc2136, reality_acme_dns_override_domain empty or a plain DNS name, and
+      reality_acme_dns_resolvers a list of addresses (<ip> or <ip>:<port>).
+      Got reality_acme_dns_provider='{{ reality_acme_dns_provider }}'.
+    quiet: true
+  when: reality_acme_challenge == 'dns-01'
+
+- name: Check the ACME DNS-01 credentials
+  ansible.builtin.assert:
+    that:
+      - reality_acme_dns_env is mapping
+      - reality_acme_dns_env.keys() | reject('match', '^[A-Z][A-Z0-9_]*\\Z') | list | length == 0
+      - reality_acme_dns_env.values() | map('string') | select('search', '[\\r\\n]') | list | length == 0
+      - reality_acme_dns_needs | reject('in', reality_acme_dns_set) | list | length == 0
+      - reality_acme_dns_credentials | length == 0 or reality_acme_dns_provider == 'googleclouddns'
+    fail_msg: >-
+      reality-ingress: reality_acme_dns_env must be a map of environment variables (A-Z, 0-9, _) to one-line values
+      (vault). Provider '{{ reality_acme_dns_provider }}' needs a value for: {{ reality_acme_dns_needs | join(', ')
+      or 'nothing' }}. reality_acme_dns_credentials is only for googleclouddns. The values are not shown.
+    quiet: true
+  vars:
+    reality_acme_dns_needs: >-
+      {{ {'googleclouddns': ['GCP_PROJECT'], 'cloudflare': ['CLOUDFLARE_API_TOKEN'],
+          'rfc2136': ['RFC2136_KEY_NAME', 'RFC2136_KEY_ALG', 'RFC2136_KEY', 'RFC2136_SERVER']}[reality_acme_dns_provider]
+         | default([]) }}
+    reality_acme_dns_set: >-
+      {{ reality_acme_dns_env | dict2items | rejectattr('value', 'in', ['', none]) | map(attribute='key') | list }}
+  when: reality_acme_challenge == 'dns-01'
+
+# The plugin prints a token that it does not accept, so a wrong one must stop here. The same formats as the plugin.
+- name: Check the ACME DNS-01 token of Cloudflare
+  ansible.builtin.assert:
+    that:
+      - reality_acme_dns_env.CLOUDFLARE_API_TOKEN is regex('^([A-Za-z0-9_-]{35,50}|cf(ut|at)_[A-Za-z0-9_-]{32,256})\\Z')
+    fail_msg: >-
+      reality-ingress: CLOUDFLARE_API_TOKEN in reality_acme_dns_env does not have the format of a Cloudflare API token
+      (35-50 characters of [A-Za-z0-9_-], or cfut_ / cfat_ and 32-256 of them). The value is not shown.
+    quiet: true
+  when: reality_acme_challenge == 'dns-01' and reality_acme_dns_provider == 'cloudflare'
+
+# The official image has no DNS plugin. Another binary (a mirror) is checked after its install (tasks/config.yml).
+- name: Check the Caddy image can have DNS plugins
+  ansible.builtin.assert:
+    that:
+      - caddy_url | length > 0 or caddy_image is not match('^([a-z0-9.-]+/)?library/caddy@')
+    fail_msg: >-
+      reality-ingress: reality_acme_challenge dns-01 needs a Caddy with the DNS plugins, and caddy_image is the
+      official image, which has none. Set caddy_image and caddy_image_sha256 to the caddy-dns image (README,
+      "ACME DNS-01").
+    quiet: true
+  when: reality_acme_challenge == 'dns-01'

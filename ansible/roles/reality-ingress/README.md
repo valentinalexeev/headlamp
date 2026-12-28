@@ -87,8 +87,10 @@ Control-host requirements:
 To update a pin:
 
 1. Get the digest of the new image: `docker buildx imagetools inspect ghcr.io/xtls/xray-core:<version>`.
-2. Get the files: `python3 files/oci-extract.py <image>@<digest> <dir> /usr/local/bin/xray`.
-3. Get the sha256 of each file: `shasum -a 256 <dir>/*`.
+2. Get the files for each architecture, in two directories:
+   `python3 files/oci-extract.py --arch amd64 <image>@<digest> <dir-amd64> /usr/local/bin/xray`, and the same with
+   `--arch arm64` and `<dir-arm64>`. For Caddy, the path is `/usr/bin/caddy`.
+3. Get the sha256 of each file: `shasum -a 256 <dir-amd64>/* <dir-arm64>/*`.
 4. Set the digest and the sha256 values together.
 
 ## Variables
@@ -124,6 +126,10 @@ Optional:
 - `nft_bin`
 - `ingress_agent_unit` (`ingress-agent`)
 - `hy2_enabled` (`true`), `hy2_listen_port` (`443`), `hy2_tls_dir` (`/etc/xray/tls`), `hy2_cert_sync_interval` (`6h`)
+- `reality_acme_challenge` (`http-01`): how Caddy gets its certificate. With `dns-01`, also set the
+  `reality_acme_dns_*` variables. See [ACME DNS-01](#acme-dns-01).
+- `hy2_cert_wait_retries` (`12`, or `60` with `dns-01`): how many times the role looks for the first certificate. It
+  waits 10 seconds between tries.
 - `xhttp_enabled` (`false`), `xhttp_listen` (`127.0.0.1:18443`), `xhttp_edge_header` (`X-Edge-Key`),
   `xhttp_max_each_post_bytes` (`12000`), `xhttp_data_key` (`X-Data`). See [XHTTP behind an HTTP edge](#xhttp-behind-an-http-edge).
 
@@ -136,7 +142,7 @@ The ingress agent adds every credential to both inbounds. Thus the modes, the bl
 and the statistics are the same for the two protocols. A client profile has both outbounds for each mode. The
 client uses the first one that works, so it uses VLESS Reality when a network blocks UDP.
 
-- **Certificate.** Hysteria 2 uses the HTTP-01 certificate that Caddy gets for `ingress_host`. The timer
+- **Certificate.** Hysteria 2 uses the certificate that Caddy gets for `ingress_host`. The timer
   `hy2-cert-sync` copies it to `hy2_tls_dir` and restarts xray when the certificate changes.
 - **Obfuscation.** Salamander is on, with `hy2_obfs_password`. Without the password the bridge does not answer.
   Thus a scan of the UDP port sees nothing. node-control gets the same value in `HY2_OBFS_<NAME>`, for example
@@ -297,12 +303,13 @@ Open these ports in the cloud security group. The role changes no host firewall.
 
 - TCP **443**: Reality.
 - UDP **443**: Hysteria 2, unless `hy2_enabled` is false.
-- TCP **80**: ACME HTTP-01 and renewals. The HTTPS listener of Caddy (`127.0.0.1:8443`) and the xray stats
-API are loopback only.
+- TCP **80**: ACME HTTP-01 and renewals. It is not necessary with `reality_acme_challenge: dns-01`.
+
+The HTTPS listener of Caddy (`127.0.0.1:8443`) and the xray stats API are loopback only.
 
 ## Caddy front
 
-`:80` answers `404` to everything except ACME HTTP-01.
+`:80` answers `404` to everything except ACME HTTP-01. With `dns-01`, it answers `404` to everything.
 
 `<ingress_host>:8443` (bound to loopback) is the Reality `dest`. The public paths come from `files/enroll-paths.caddy`
 (#260), which the role copies next to the Caddyfile. `examples/compose/control` uses the same file.
@@ -326,6 +333,54 @@ There is no access log. Runtime and ACME errors of Caddy go to the journal (leve
 so enrolment tokens in paths never appear. `journalctl -u caddy-ingress`
 is the place to diagnose certificate issuance. The log filter syntax is unverified until
 `caddy validate` runs on the host.
+
+### ACME DNS-01
+
+By default, the certificate authority (CA) connects to port 80 of the bridge (HTTP-01). Some bridge addresses are not
+reachable from all the validators of the CA. The order then fails with `Timeout during connect`. With DNS-01, Caddy
+writes a TXT record at your DNS provider. The CA reads the record, and makes no connection to the bridge (#568).
+
+| `reality_acme_dns_provider` | Values in `reality_acme_dns_env` |
+|---|---|
+| `googleclouddns` | `GCP_PROJECT`. On a GCE VM, Caddy uses the service account of the VM. On other hosts, put the JSON key of a service account in `reality_acme_dns_credentials`. The account needs `roles/dns.admin` on the one zone, and `dns.managedZones.list` on the project, because the plugin looks for the zone in a list. |
+| `route53` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. No value is necessary on an AWS host with an instance role. |
+| `cloudflare` | `CLOUDFLARE_API_TOKEN`: a token with `Zone.Zone:Read` and `Zone.DNS:Edit` on the one zone |
+| `rfc2136` (your own DNS server: BIND, PowerDNS, Knot) | `RFC2136_KEY_NAME`, `RFC2136_KEY_ALG`, `RFC2136_KEY`, `RFC2136_SERVER` (`<ip>:53`) |
+
+The compose edge uses the same provider files and the same names (`files/caddy-dns/`, `examples/compose/control`).
+
+> **WARNING:** A bridge is a public host, and it holds these credentials. Give them the right to change one zone only.
+> A key that can change your main zone can also take the names in it. Use a separate zone for the challenge (step 2).
+
+1. Set `caddy_image` and `caddy_image_sha256` to the `caddy-dns` image, `ghcr.io/valentinalexeev/headlamp/caddy-dns`.
+   The procedure "To update a pin" above gives the digest and the two sha256 values. The path in the image is
+   `/usr/bin/caddy`. The official Caddy image has no DNS plugins, so the preflight stops the run with it.
+2. Optional, recommended: make a small zone for challenges only, for example `acme.example.com`. Then add this record
+   to the zone of the bridge: `_acme-challenge.<ingress_host>` CNAME `_acme-challenge.<name>.acme.example.com`.
+3. Set the variables. Put the values of `reality_acme_dns_env` in the vault.
+
+   ```yaml
+   reality_acme_challenge: dns-01
+   reality_acme_dns_provider: cloudflare
+   reality_acme_dns_env:
+     CLOUDFLARE_API_TOKEN: "{{ vault_acme_dns_token }}"
+   # Only with step 2:
+   reality_acme_dns_override_domain: _acme-challenge.<name>.acme.example.com
+   ```
+
+4. Run the role. Look at `journalctl -u caddy-ingress` if the certificate does not come.
+
+- `reality_acme_dns_resolvers` (empty): the DNS resolvers that Caddy uses to check that the record is visible. The
+  default is the resolvers of the host. Set it if they do not show the public zone.
+- The role writes `reality_acme_dns_env` to `/etc/caddy-ingress/acme-dns.env` (`root:root`, `0600`). systemd gives the
+  values to Caddy. The key file is `/etc/caddy-ingress/acme-dns.json` (`root:caddy`, `0640`).
+- When you go back to `http-01`, the role removes the two files.
+- A change of the challenge does not replace a valid certificate. Caddy uses the new challenge at the next renewal.
+  Thus a role run that passes does not show that DNS-01 works. Look at the journal at the time of the renewal.
+- If the check of the `Caddyfile` fails, correct the cause and run the role again. Then run
+  `systemctl restart caddy-ingress`: the second run does not see a change, and does not restart Caddy.
+- `make test-edge-ddns-e2e` gets a certificate with `rfc2136` from a test CA. The other providers have only a
+  configuration check, because they need a cloud account.
 
 ### Assumptions to verify on the live host
 

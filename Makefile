@@ -249,6 +249,7 @@ lint:
 	./scripts/check-set-eu.sh
 	./scripts/check-feature-defaults.sh
 	./scripts/check-enroll-paths.sh
+	./scripts/check-caddy-dns.sh
 	./scripts/check-vendored.sh
 	-./scripts/check-statestore-port.sh
 

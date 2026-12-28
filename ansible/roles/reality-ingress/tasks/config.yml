@@ -43,6 +43,66 @@
   become: true
   notify: restart caddy-ingress
 
+# ACME DNS-01 (#568): the provider file and its credentials.
+- name: ACME DNS-01 provider and credentials
+  when: reality_acme_challenge == 'dns-01'
+  block:
+    - name: Create the directory of the DNS provider file
+      ansible.builtin.file:
+        path: "{{ caddy_config_dir }}/dns"
+        state: directory
+        owner: root
+        group: "{{ caddy_user }}"
+        mode: "0750"
+      become: true
+
+    - name: Write the DNS provider file
+      ansible.builtin.copy:
+        src: "caddy-dns/{{ reality_acme_dns_provider }}.caddy"
+        dest: "{{ caddy_config_dir }}/dns/{{ reality_acme_dns_provider }}.caddy"
+        owner: root
+        group: "{{ caddy_user }}"
+        mode: "0640"
+      become: true
+      notify: restart caddy-ingress
+
+    # systemd reads it as root and gives the values to Caddy only.
+    - name: Write the environment file of the DNS provider
+      ansible.builtin.template:
+        src: acme-dns.env.j2
+        dest: "{{ caddy_config_dir }}/acme-dns.env"
+        owner: root
+        group: root
+        mode: "0600"
+      become: true
+      no_log: true
+      notify: restart caddy-ingress
+
+    - name: Write the service account key
+      ansible.builtin.copy:
+        content: "{{ reality_acme_dns_credentials if reality_acme_dns_credentials is string else reality_acme_dns_credentials | to_json }}"
+        dest: "{{ caddy_config_dir }}/acme-dns.json"
+        owner: root
+        group: "{{ caddy_user }}"
+        mode: "0640"
+      become: true
+      no_log: true
+      when: reality_acme_dns_credentials | length > 0
+      notify: restart caddy-ingress
+
+# No credentials stay on the host when they are not in use any more.
+- name: Remove unused DNS provider credentials
+  ansible.builtin.file:
+    path: "{{ caddy_config_dir }}/{{ item.name }}"
+    state: absent
+  loop:
+    - {name: acme-dns.env, used: "{{ reality_acme_challenge == 'dns-01' }}"}
+    - {name: acme-dns.json, used: "{{ reality_acme_challenge == 'dns-01' and reality_acme_dns_credentials | length > 0 }}"}
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+  when: not (item.used | bool)
+
 - name: Write the Caddyfile
   ansible.builtin.template:
     src: Caddyfile.j2
@@ -75,6 +135,47 @@
   # not by echoing the config.
   when: not ansible_check_mode and (not (hy2_enabled | bool) or reality_hy2_cert.stat.exists)
 
+- name: List the modules of the installed Caddy
+  ansible.builtin.command: "{{ caddy_bin }} list-modules"
+  register: reality_caddy_modules
+  changed_when: false
+  when: not ansible_check_mode and reality_acme_challenge == 'dns-01'
+
+- name: Check the installed Caddy has the DNS plugin
+  ansible.builtin.assert:
+    that:
+      - "('dns.providers.' ~ reality_acme_dns_provider) in reality_caddy_modules.stdout_lines | map('trim') | list"
+    fail_msg: >-
+      reality-ingress: {{ caddy_bin }} has no module dns.providers.{{ reality_acme_dns_provider }}. Set caddy_image and
+      caddy_image_sha256 to the caddy-dns image (README, "ACME DNS-01"), or caddy_url to a build with that plugin.
+      This run did not restart caddy-ingress.
+    quiet: true
+  when: not ansible_check_mode and reality_acme_challenge == 'dns-01'
+
+# systemd-run reads the environment file exactly as the unit does (a provider can refuse an empty credential).
+- name: Validate the Caddyfile with the DNS provider settings (as the caddy user)
+  ansible.builtin.command:
+    argv:
+      - systemd-run
+      - --quiet
+      - --wait
+      - --pipe
+      - --collect
+      - "--property=User={{ caddy_user }}"
+      - "--property=EnvironmentFile={{ caddy_config_dir }}/acme-dns.env"
+      - "--setenv=HOME={{ caddy_state_dir }}"
+      - "--setenv=XDG_CONFIG_HOME={{ caddy_state_dir }}"
+      - "--setenv=XDG_DATA_HOME={{ caddy_state_dir }}"
+      - "{{ caddy_bin }}"
+      - validate
+      - --config
+      - "{{ caddy_config_dir }}/Caddyfile"
+      - --adapter
+      - caddyfile
+  become: true
+  changed_when: false
+  when: not ansible_check_mode and reality_acme_challenge == 'dns-01'
+
 - name: Validate the Caddyfile (as the caddy user, so no root-owned files appear in its state)
   ansible.builtin.command: >-
     runuser -u {{ caddy_user }} -- env HOME={{ caddy_state_dir }}
@@ -83,7 +184,7 @@
     --config {{ caddy_config_dir }}/Caddyfile --adapter caddyfile
   become: true
   changed_when: false
-  when: not ansible_check_mode
+  when: not ansible_check_mode and reality_acme_challenge != 'dns-01'
 
 # Apply changed binaries/units/Caddyfile now, in their final configuration.
 - name: Apply handlers

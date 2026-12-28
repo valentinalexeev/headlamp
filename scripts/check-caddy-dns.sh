@@ -4,6 +4,7 @@
 #    copies (caddy/dns/), because a site copies that directory. Fail when a copy differs or is missing.
 # 2. The plugin versions live in .github/components.json (the caddy-dns image). Fail when another file names another
 #    version of a github.com/caddy-dns/ plugin.
+# 3. The pins of the caddy-dns image in the role README are the ones that CI installs (tests/dns01-vars.yml, #569).
 # usage: check-caddy-dns.sh [ROOT]
 set -euo pipefail
 cd "${1:-$(dirname "$0")/..}"
@@ -30,5 +31,13 @@ while IFS=: read -r file line ref; do
   fi
 done < <(grep -rnoIE 'github\.com/caddy-dns/[a-z0-9]+@v[0-9][0-9.]*[0-9]' --exclude-dir=.git --exclude-dir=changelog.d \
   --exclude=CHANGELOG.md --exclude=UPGRADING.md --exclude=check-caddy-dns.bats . || true)
+role=ansible/roles/reality-ingress
+if [ -f "$role/tests/dns01-vars.yml" ]; then
+  while read -r pin; do
+    if ! grep -qF "$pin" "$role/README.md"; then
+      echo "ERROR: $role/README.md does not have the pin $pin of $role/tests/dns01-vars.yml" >&2; rc=1
+    fi
+  done < <(grep -oE '[0-9a-f]{64}' "$role/tests/dns01-vars.yml")
+fi
 [ "$rc" = 0 ] && echo "caddy dns: OK"
 exit "$rc"

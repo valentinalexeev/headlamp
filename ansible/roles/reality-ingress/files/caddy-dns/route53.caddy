@@ -1,0 +1,10 @@
+# DNS-01 on Route 53. Build with DNS_PLUGINS=github.com/caddy-dns/route53@<version>.
+# Credentials: the standard AWS chain (on an AWS host, the instance role; elsewhere AWS_ACCESS_KEY_ID and
+# AWS_SECRET_ACCESS_KEY). Give them change rights on the one zone only.
+# Values: edge.env on the compose edge, reality_acme_dns_env on a bridge. The source is
+# ansible/roles/reality-ingress/files/caddy-dns/; examples/compose/control/caddy/dns/ has an identical copy (#568).
+# {block} takes more tls options from the import (the bridge uses it); with no block it adds nothing.
+tls {
+	dns route53
+	{block}
+}

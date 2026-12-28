@@ -179,7 +179,8 @@ To use DNS-01 wildcards, set these values in `.env` for the DNS provider of `FUN
 | Google Cloud DNS | `github.com/caddy-dns/googleclouddns@v1.1.0` | `googleclouddns` | `GCP_PROJECT`; on a GCE VM nothing else (its service account); else `GOOGLE_APPLICATION_CREDENTIALS` and a key file in `caddy/secrets/` |
 | Your own DNS server (BIND, PowerDNS, Knot) | `github.com/caddy-dns/rfc2136@v1.0.0` | `rfc2136` | `RFC2136_KEY_NAME`, `RFC2136_KEY_ALG`, `RFC2136_KEY`, `RFC2136_SERVER` |
 
-Then run `docker compose build edge`. Each value of `FUNNEL_DNS` is a file in `caddy/dns/`. For another provider,
+Then run `docker compose build edge`. Each value of `FUNNEL_DNS` is a file in `caddy/dns/`. The `reality-ingress` role
+uses the same provider files for its bridges. For another provider,
 add its plugin to `EDGE_DNS_PLUGINS` and copy one of those files. The Caddy documentation lists the plugins. With
 DNS-01, put one line for each namespace, `*.<namespace>.{$FUNNEL_DOMAIN}`, into the funnel block of `caddy/Caddyfile`.
 

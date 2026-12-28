@@ -1,5 +1,5 @@
 ---
-# Hysteria 2 (#110): its certificate is Caddy's HTTP-01 certificate for ingress_host. Runs after Caddy is up.
+# Hysteria 2 (#110): its certificate is Caddy's ACME certificate for ingress_host. Runs after Caddy is up.
 - name: Install the certificate copy script
   ansible.builtin.template:
     src: hy2-cert-sync.sh.j2
@@ -26,13 +26,13 @@
   become: true
   when: not ansible_check_mode
 
-# Caddy gets the certificate on its first start, a few seconds after it can answer on port 80.
+# Caddy gets the certificate on its first start, a few seconds after it can answer the challenge.
 - name: Wait for the certificate and copy it
   ansible.builtin.command: /usr/local/sbin/hy2-cert-sync
   register: hy2_sync
   changed_when: "'updated' in hy2_sync.stdout"
   until: "'no certificate' not in hy2_sync.stderr"
-  retries: 12
+  retries: "{{ hy2_cert_wait_retries | int }}"
   delay: 10
   become: true
   when: not ansible_check_mode

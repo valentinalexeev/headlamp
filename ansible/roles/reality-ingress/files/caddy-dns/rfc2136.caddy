@@ -1,0 +1,14 @@
+# DNS-01 on any DNS server that accepts RFC 2136 dynamic updates with a TSIG key (BIND, PowerDNS, Knot).
+# Build with DNS_PLUGINS=github.com/caddy-dns/rfc2136@<version>. Set the RFC2136_* values.
+# Values: edge.env on the compose edge, reality_acme_dns_env on a bridge. The source is
+# ansible/roles/reality-ingress/files/caddy-dns/; examples/compose/control/caddy/dns/ has an identical copy (#568).
+# {block} takes more tls options from the import (the bridge uses it); with no block it adds nothing.
+tls {
+	dns rfc2136 {
+		key_name {env.RFC2136_KEY_NAME}
+		key_alg {env.RFC2136_KEY_ALG}
+		key {env.RFC2136_KEY}
+		server {env.RFC2136_SERVER}
+	}
+	{block}
+}

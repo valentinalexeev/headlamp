@@ -8,6 +8,7 @@
 # (systemd sandbox settings fail with 226/NAMESPACE): those are limits of the emulator, not of the roles.
 # ANSIBLE_OS_PLATFORM=linux/amd64 forces a platform (for example to check the amd64 download paths).
 # APPLY="<role> ..." limits the real apply to these roles (default: all); the other roles run in check mode only.
+# ANSIBLE_OS_VARS=<file> adds a vars file that wins over the test values (for example reality_acme_challenge, #568).
 # E2E_KEEP=1 keeps the containers. Prints one "RESULT <os> <role> <check> <apply>" line for each role.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -176,7 +177,8 @@ done
 
 play() { # role mode(check|apply) -> rc
   local role="$1" mode="$2" extra=()
-  [ "$mode" = check ] && extra=(--check)
+  [ -n "${ANSIBLE_OS_VARS:-}" ] && extra+=(-e "@$ANSIBLE_OS_VARS")
+  [ "$mode" = check ] && extra+=(--check)
   # task-runner binds to the tailnet address, which only exists after the tailscale role.
   if [ "$role" = task-runner ]; then
     local ip; ip="$(docker exec "$host" tailscale ip -4 2>/dev/null | grep -E '^100[.]' | head -n 1)"

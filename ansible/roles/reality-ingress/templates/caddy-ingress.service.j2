@@ -9,6 +9,9 @@ User={{ caddy_user }}
 Environment=HOME={{ caddy_state_dir }}
 Environment=XDG_CONFIG_HOME={{ caddy_state_dir }}
 Environment=XDG_DATA_HOME={{ caddy_state_dir }}
+{% if reality_acme_challenge == 'dns-01' %}
+EnvironmentFile={{ caddy_config_dir }}/acme-dns.env
+{% endif %}
 ExecStart={{ caddy_bin }} run --config {{ caddy_config_dir }}/Caddyfile --adapter caddyfile
 StateDirectory={{ caddy_state_dir | regex_replace('^/var/lib/', '') }}
 StateDirectoryMode=0700

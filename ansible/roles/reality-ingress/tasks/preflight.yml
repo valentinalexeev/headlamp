@@ -170,3 +170,6 @@
     quiet: true
   no_log: true
   when: xhttp_enabled | bool
+
+- name: Check the ACME settings
+  ansible.builtin.include_tasks: preflight-acme.yml

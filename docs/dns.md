@@ -147,8 +147,10 @@ Add `100.100.100.100` to `ingress_guard_resolvers` if tailscale controls `/etc/r
 
 ### Certificates and names of the bridge
 
-- `ingress_host` must resolve to the bridge. Caddy gets its certificate with the HTTP-01 challenge on port 80. Bridges
-  use no DNS-01 challenge.
+- `ingress_host` must resolve to the bridge. Caddy gets its certificate with the HTTP-01 challenge on port 80.
+- If the certificate authority cannot connect to port 80 of the bridge, use the DNS-01 challenge
+  (`reality_acme_challenge: dns-01`). See "ACME DNS-01" in the
+  [`reality-ingress` README](../ansible/roles/reality-ingress/README.md).
 - The Hysteria 2 inbound uses the same certificate. `hy2-cert-sync` copies it every 6 hours (`hy2_cert_sync_interval`).
 - `INGRESS_HOST` and `INGRESS_SNI` must be DNS names.
 - `link_host` must resolve to a bridge, or to the edge of the control host. Set up its DNS record before the first

@@ -100,7 +100,9 @@ hs_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{e
 # facts, so the free-disk preflight of task-runner finds no mount. A VM has a real root mount (#178).
 # /var/lib/docker is an anonymous volume too: the docker engine of tailguard cannot use overlay2 on the overlay root.
 # /var/lib/containerd as well: docker.io on Ubuntu keeps its images in the containerd image store there.
+# The ACME CA of reality-ingress is this host itself: a test run must not send orders to the real CA.
 docker run -d --platform "$platform" --name "$host" --hostname "$host" --network "$net" --privileged --cgroupns=host \
+  --add-host acme-v02.api.letsencrypt.org:127.0.0.1 \
   -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -v /var/lib/task-runner -v /var/lib/docker \
   -v /var/lib/containerd "$img" >/dev/null || die "host"
 for _ in $(seq 60); do
@@ -193,6 +195,49 @@ EOF2
     ansible-playbook -i "$T/hosts.yml" -e "@$T/vars.yml" ${extra[@]+"${extra[@]}"} "$T/play-$role.yml" >"$T/$role-$mode.log" 2>&1
 }
 
+# reality-ingress with ACME DNS-01 (#569), after its default apply: the credentials reach Caddy and nothing else, a second
+# run changes nothing, a Caddy without the plugin is refused while the old one keeps running, and http-01 removes it all.
+reality_dns01() {
+  local r=reality-ingress vars="$root/ansible/roles/reality-ingress/tests/dns01-vars.yml" rc=0 tok m
+  bad() { echo "$r dns-01: $1"; [ -z "${2:-}" ] || { grep -E '^(fatal|failed|changed): ' "$T/$r-$2.log" | cut -c1-1500; tail -n 25 "$T/$r-$2.log"; }; rc=1; }
+  sh_in() { docker exec "$host" sh -c "$1"; }
+  tok=$(sed -n 's/^ *CLOUDFLARE_API_TOKEN: *//p' "$vars")
+  sh_in 'cp /etc/caddy-ingress/Caddyfile /root/Caddyfile.http01'
+
+  ANSIBLE_OS_VARS="$vars" play "$r" dns01 || { bad "the apply failed" dns01; return 1; }
+  sh_in 'systemctl is-active --quiet caddy-ingress' || bad "caddy-ingress does not run"
+  [ "$(sh_in 'stat -c "%U:%G %a" /etc/caddy-ingress/acme-dns.env')" = "root:root 600" ] || bad "wrong owner or mode of acme-dns.env"
+  sh_in 'grep -q "import /etc/caddy-ingress/dns/cloudflare.caddy" /etc/caddy-ingress/Caddyfile' || bad "the Caddyfile does not import the provider"
+  # shellcheck disable=SC2016 # expands in the container
+  sh_in 'tr "\0" "\n" < /proc/$(systemctl show -p MainPID --value caddy-ingress)/environ' | grep -xF "CLOUDFLARE_API_TOKEN=$tok" >/dev/null \
+    || bad "the running Caddy does not have the token"
+
+  ANSIBLE_OS_VARS="$vars" play "$r" dns01-again && grep -qE 'changed=0 +unreachable=0 +failed=0' "$T/$r-dns01-again.log" \
+    || bad "the second run changed something or failed" dns01-again
+
+  # The Caddyfile check of the role depends on this: systemd-run gives the result of a oneshot unit, also without D-Bus.
+  sh_in 'systemd-run --quiet --collect --property=Type=oneshot true' || bad "systemd-run fails for a command that passes"
+  sh_in 'systemd-run --quiet --collect --property=Type=oneshot false' 2>/dev/null && bad "systemd-run does not report a failed command"
+
+  # The official binary (the sha256 of the role defaults) under another image name: only the check on the host sees it.
+  grep -vE '^caddy_image_sha256:|^  (amd64|arm64):' "$vars" | sed "s|^caddy_image:.*|caddy_image: registry.invalid/caddy@sha256:$(printf '0%.0s' $(seq 64))|" \
+    > "$T/no-plugin.yml"
+  if ANSIBLE_OS_VARS="$T/no-plugin.yml" play "$r" no-plugin; then bad "a Caddy without the plugin was accepted"
+  elif ! grep -q 'has no module dns.providers.cloudflare' "$T/$r-no-plugin.log"; then bad "wrong error for a Caddy without the plugin" no-plugin; fi
+  sh_in 'systemctl is-active --quiet caddy-ingress' || bad "the refused run stopped caddy-ingress"
+
+  play "$r" http01-again || bad "the return to http-01 failed" http01-again
+  sh_in 'test ! -e /etc/caddy-ingress/acme-dns.env && test ! -e /etc/caddy-ingress/acme-dns.json' || bad "credentials are left on the host"
+  sh_in 'cmp /root/Caddyfile.http01 /etc/caddy-ingress/Caddyfile' || bad "the http-01 Caddyfile is not the same as before"
+  sh_in 'systemctl is-active --quiet caddy-ingress' || bad "caddy-ingress does not run after the return to http-01"
+  sh_in 'journalctl --no-pager -o cat' | grep -F "$tok" >/dev/null && bad "the token is in the journal"
+  for m in dns01 dns01-again no-plugin http01-again; do
+    grep -qF "$tok" "$T/$r-$m.log" && bad "the token is in the Ansible output ($m)"
+  done
+  [ "$rc" != 0 ] || echo "$r dns-01: ok"
+  return "$rc"
+}
+
 # A role passes "apply" when the play passes, and a second run changes nothing that is not expected to change.
 fails=0
 for r in "${roles[@]}"; do
@@ -208,7 +253,9 @@ for r in "${roles[@]}"; do
           docker exec "$host" tailscale status --json 2>/dev/null | grep -q '"BackendState": *"Running"' && { a=ok; break; }
           sleep 1; done ;;
       tailscale-userspace-socks) docker exec "$host" systemctl is-active --quiet tailscaled-socks || a=fail ;;
-      reality-ingress) for u in xray caddy-ingress ingress-guard; do docker exec "$host" systemctl is-active --quiet "$u" || a=fail; done ;;
+      reality-ingress)
+        for u in xray caddy-ingress ingress-guard; do docker exec "$host" systemctl is-active --quiet "$u" || a=fail; done
+        [ "$a" = fail ] || reality_dns01 || a=fail ;;
       ingress-agent) docker exec "$host" systemctl is-active --quiet ingress-agent || a=fail ;;
       task-runner) docker exec "$host" systemctl is-active --quiet task-runner || a=fail ;;
       route-provisioner) docker exec "$host" sh -c 'command -v bgpq4 && command -v dig' >/dev/null || a=fail ;;

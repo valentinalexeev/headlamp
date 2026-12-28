@@ -352,9 +352,17 @@ The compose edge uses the same provider files and the same names (`files/caddy-d
 > **WARNING:** A bridge is a public host, and it holds these credentials. Give them the right to change one zone only.
 > A key that can change your main zone can also take the names in it. Use a separate zone for the challenge (step 2).
 
-1. Set `caddy_image` and `caddy_image_sha256` to the `caddy-dns` image, `ghcr.io/valentinalexeev/headlamp/caddy-dns`.
-   The procedure "To update a pin" above gives the digest and the two sha256 values. The path in the image is
-   `/usr/bin/caddy`. The official Caddy image has no DNS plugins, so the preflight stops the run with it.
+1. Set `caddy_image` and `caddy_image_sha256` to the `caddy-dns` image. The official Caddy image has no DNS plugins, so
+   the preflight stops the run with it. These are the pins of release 0.24.0 (Caddy 2.11.9):
+
+   ```yaml
+   caddy_image: "ghcr.io/valentinalexeev/headlamp/caddy-dns@sha256:0bfe8d23c9b1db21f4990c9b02bd84afacdb4586119160bb481646451f6a7ed1"
+   caddy_image_sha256:
+     amd64: ea213d8bf29572fd3a9ac8a1a3f1b28c35a0881aa96e2400f45057320654e4af
+     arm64: 1dd0992f92373febee96eb3824810475e4ef50aceaba71b773ac145dca0b6474
+   ```
+
+   For a different release, use the procedure "To update a pin" above. The path in the image is `/usr/bin/caddy`.
 2. Optional, recommended: make a small zone for challenges only, for example `acme.example.com`. Then add this record
    to the zone of the bridge: `_acme-challenge.<ingress_host>` CNAME `_acme-challenge.<name>.acme.example.com`.
 3. Set the variables. Put the values of `reality_acme_dns_env` in the vault.

@@ -153,28 +153,44 @@
   when: not ansible_check_mode and reality_acme_challenge == 'dns-01'
 
 # systemd-run reads the environment file exactly as the unit does (a provider can refuse an empty credential).
-- name: Validate the Caddyfile with the DNS provider settings (as the caddy user)
-  ansible.builtin.command:
-    argv:
-      - systemd-run
-      - --quiet
-      - --wait
-      - --pipe
-      - --collect
-      - "--property=User={{ caddy_user }}"
-      - "--property=EnvironmentFile={{ caddy_config_dir }}/acme-dns.env"
-      - "--setenv=HOME={{ caddy_state_dir }}"
-      - "--setenv=XDG_CONFIG_HOME={{ caddy_state_dir }}"
-      - "--setenv=XDG_DATA_HOME={{ caddy_state_dir }}"
-      - "{{ caddy_bin }}"
-      - validate
-      - --config
-      - "{{ caddy_config_dir }}/Caddyfile"
-      - --adapter
-      - caddyfile
-  become: true
-  changed_when: false
+# Type=oneshot, and not --wait or --pipe: those two need the D-Bus daemon, which a minimal Debian or Ubuntu does not have
+# (#569). systemd-run waits for the end of a oneshot unit, and fails when the unit fails. The output is in the journal.
+- name: Validate the Caddyfile with the DNS provider settings
   when: not ansible_check_mode and reality_acme_challenge == 'dns-01'
+  become: true
+  block:
+    - name: Validate the Caddyfile with the DNS provider settings (as the caddy user)
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --quiet
+          - --collect
+          - --unit=caddy-ingress-validate
+          - --property=Type=oneshot
+          - "--property=User={{ caddy_user }}"
+          - "--property=EnvironmentFile={{ caddy_config_dir }}/acme-dns.env"
+          - "--setenv=HOME={{ caddy_state_dir }}"
+          - "--setenv=XDG_CONFIG_HOME={{ caddy_state_dir }}"
+          - "--setenv=XDG_DATA_HOME={{ caddy_state_dir }}"
+          - "{{ caddy_bin }}"
+          - validate
+          - --config
+          - "{{ caddy_config_dir }}/Caddyfile"
+          - --adapter
+          - caddyfile
+      changed_when: false
+  rescue:
+    - name: Read the error of the Caddyfile validation
+      ansible.builtin.command: journalctl --no-pager -o cat -n 20 -u caddy-ingress-validate
+      register: reality_caddy_validate_log
+      changed_when: false
+      failed_when: false
+
+    - name: Stop, because the Caddyfile is not valid
+      ansible.builtin.fail:
+        msg: >-
+          reality-ingress: the Caddyfile validation with the DNS provider settings failed. This run did not restart
+          caddy-ingress. {{ reality_caddy_validate_log.stdout | default('') }}
 
 - name: Validate the Caddyfile (as the caddy user, so no root-owned files appear in its state)
   ansible.builtin.command: >-

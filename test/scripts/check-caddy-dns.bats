@@ -49,3 +49,16 @@ setup() {
   run "$chk" "$tree"
   assert_success
 }
+
+@test "a tested image pin that the README does not have fails" {
+  mkdir -p "$tree/ansible/roles/reality-ingress/tests"
+  pin=$(printf 'a%.0s' {1..64})
+  echo "caddy_image: x@sha256:$pin" > "$tree/ansible/roles/reality-ingress/tests/dns01-vars.yml"
+  echo "none" > "$tree/ansible/roles/reality-ingress/README.md"
+  run "$chk" "$tree"
+  assert_failure
+  assert_output --partial "does not have the pin $pin"
+  echo "use $pin" > "$tree/ansible/roles/reality-ingress/README.md"
+  run "$chk" "$tree"
+  assert_success
+}

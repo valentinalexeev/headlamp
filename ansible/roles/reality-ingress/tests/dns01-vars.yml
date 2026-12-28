@@ -1,0 +1,12 @@
+# DNS-01 settings of the OS matrix (scripts/test/ansible-os/run.sh, #569). The token is not real: the test checks the
+# install on a host, not an order. The caddy-dns pins are the ones in the README, section "ACME DNS-01"
+# (scripts/check-caddy-dns.sh compares them), so CI installs the image that the manual tells an operator to use.
+reality_acme_challenge: dns-01
+reality_acme_dns_provider: cloudflare
+reality_acme_dns_env:
+  CLOUDFLARE_API_TOKEN: testtesttesttesttesttesttesttesttesttest
+reality_acme_dns_override_domain: _acme-challenge.relay.acme.example.com
+caddy_image: "ghcr.io/valentinalexeev/headlamp/caddy-dns@sha256:0bfe8d23c9b1db21f4990c9b02bd84afacdb4586119160bb481646451f6a7ed1"  # 0.24.0, Caddy 2.11.9
+caddy_image_sha256:
+  amd64: ea213d8bf29572fd3a9ac8a1a3f1b28c35a0881aa96e2400f45057320654e4af
+  arm64: 1dd0992f92373febee96eb3824810475e4ef50aceaba71b773ac145dca0b6474

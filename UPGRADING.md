@@ -9,6 +9,10 @@ To upgrade more than one release, do the sections in order, from the oldest to t
 Each release has a section here before its tag (see [VERSIONING.md](VERSIONING.md)). A release with no site action
 says "No action required".
 
+## 0.24.1
+
+No action required.
+
 ## 0.24.0
 
 ### A bridge can get its certificate with ACME DNS-01 (#568)

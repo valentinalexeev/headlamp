@@ -23,12 +23,12 @@ for f in "$from"/*.caddy; do
   fi
 done
 
-# Release notes keep the versions of their time.
+# Release notes keep the versions of their time; the tests of this script use made-up plugins.
 while IFS=: read -r file line ref; do
   if ! grep -qxF "$ref" <<<"$pins"; then
     echo "ERROR: $file:$line names $ref; .github/components.json has: $(grep "^${ref%@*}@" <<<"$pins" || echo none)" >&2; rc=1
   fi
 done < <(grep -rnoIE 'github\.com/caddy-dns/[a-z0-9]+@v[0-9][0-9.]*[0-9]' --exclude-dir=.git --exclude-dir=changelog.d \
-  --exclude=CHANGELOG.md --exclude=UPGRADING.md . || true)
+  --exclude=CHANGELOG.md --exclude=UPGRADING.md --exclude=check-caddy-dns.bats . || true)
 [ "$rc" = 0 ] && echo "caddy dns: OK"
 exit "$rc"

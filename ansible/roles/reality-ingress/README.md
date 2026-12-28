@@ -254,7 +254,13 @@ The base config has the outbound `via-tailnet`, a second name for the SOCKS port
 
 For tailnet grants (#139), set `socks_grant_groups` to the same list as in the `tailscale-userspace-socks` role. The base config then has one outbound `via-tailnet-<group id>` for each entry. The first entry uses `127.0.0.1:<socks_grant_port_base>` (default `1056`), the next entry uses the next port. Only `id` of each entry is read here.
 
-The kernel backstop accepts the ports of the groups (#576). The ports of the groups must not include a port of `socks_listen`, `xray_api_listen`, `xhttp_listen` or `reality_dest`. The preflight checks this.
+The kernel backstop accepts the ports of the groups (#576). The preflight checks these limits:
+
+- `socks_grant_groups` has a maximum of 8 entries.
+- `socks_grant_port_base` is from 1 to 65527.
+- The ports of the groups do not include a loopback port of `socks_listen`, `xray_api_listen`, `xhttp_listen`, `reality_dest` or `enroll_upstream`.
+
+The backstop identifies xray by its user, not by the client or the outbound. Thus it does not keep the groups apart. The rules of the agent do that.
 
 ## Kernel backstop (nftables)
 
@@ -269,9 +275,10 @@ For packets sent by uid `xray` (`meta skuid`), the table does this:
 1. It accepts replies on connections that xray accepted (`ct state established,related`). These are client
    connections and the stats API. The root-run agent queries the stats API, so its own
    packets are not affected. Only replies of xray are affected, and those are established.
-2. It accepts TCP on `127.0.0.1` (or `::1`) to two ports. They are the SOCKS port of `socks_listen`
-   and the port of `reality_dest` (the Caddy front). This applies as far as those are loopback.
-   It also accepts TCP on `127.0.0.1` to one port for each entry of `socks_grant_groups`.
+2. It accepts TCP on `127.0.0.1` (or `::1`) to these ports, as far as they are loopback:
+   - the SOCKS port of `socks_listen`
+   - the port of `reality_dest` (the Caddy front)
+   - one port for each entry of `socks_grant_groups` (only on `127.0.0.1`).
 3. It accepts port 53 (UDP/TCP) to `ingress_guard_resolvers` (the systemd-resolved stub).
 4. It drops all other traffic to these ranges: `0.0.0.0/8`, `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`,
    `192.168.0.0/16`, `100.64.0.0/10`, `169.254.0.0/16`, `::1`, `fc00::/7` and `fe80::/10`.

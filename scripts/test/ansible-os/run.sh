@@ -256,12 +256,15 @@ reality_grants() {
     port="${id#*:}"
     docker exec "$host" python3 "$probe" ask "$((port + 10000))" "socks-$port 100.64.0.99:80" || bad "no answer through via-tailnet-${id%:*}"
   done
+  # Root reaches the stub on 1058, so a failure through xray comes from the backstop.
+  docker exec "$host" python3 "$probe" ask 1058 "socks-1058 100.64.0.99:80" || bad "the stub does not answer on 1058"
   docker exec "$host" python3 "$probe" ask 11058 "socks-1058 100.64.0.99:80" 2>/dev/null && bad "xray reaches a loopback port of no group"
 
   docker exec "$host" systemctl stop grants-probe
   docker exec "$host" cp -p /root/config.json.saved /etc/xray/config.json
   play "$r" no-grants || bad "the return to no groups failed" no-grants
-  docker exec "$host" nft list chain inet ingress_guard xray_out | grep -q 1056 && bad "the port of a removed group is still open"
+  docker exec "$host" nft list chain inet ingress_guard xray_out > "$T/xray_out.nft" || bad "no xray_out chain"
+  grep -q 1056 "$T/xray_out.nft" && bad "the port of a removed group is still open"
   docker exec "$host" systemctl restart xray || bad "xray does not start after the return"
   [ "$rc" != 0 ] || echo "$r grants: ok"
   return "$rc"

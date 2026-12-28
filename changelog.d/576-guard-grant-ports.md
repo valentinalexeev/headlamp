@@ -10,8 +10,8 @@ components: [reality-ingress]
 
 With `tailnet_access: grants`, the `ingress-guard` nftables rules dropped the connections of xray to the SOCKS ports of
 `socks_grant_groups`, so no client with a grant reached a tailnet target. The rules now accept one port for each group.
-The preflight refuses group ports that include a port of `socks_listen`, `xray_api_listen`, `xhttp_listen` or
-`reality_dest`.
+The preflight refuses group ports that include a loopback port of `socks_listen`, `xray_api_listen`, `xhttp_listen`,
+`reality_dest` or `enroll_upstream`.
 
 ## Upgrade
 

@@ -74,7 +74,12 @@ class Guard(unittest.TestCase):
         self.assertTrue(ok, log[-2000:])
         for extra in [{"socks_grant_groups": groups}, {"socks_grant_groups": groups[:1], "socks_grant_port_base": "x"},
                       {"socks_grant_groups": groups[:1], "socks_grant_port_base": 1055},
-                      {"socks_grant_groups": groups[:2], "socks_grant_port_base": 10084}]:
+                      {"socks_grant_groups": groups[:2], "socks_grant_port_base": 10084},
+                      {"socks_grant_groups": groups[:1], "socks_grant_port_base": 18443},
+                      {"socks_grant_groups": groups[:1], "socks_grant_port_base": 8443,
+                       "reality_dest": "127.0.0.1:8443"},
+                      {"socks_grant_groups": groups[:1], "socks_listen": "[::1]:1056"},
+                      {"socks_grant_groups": groups[:1], "enroll_upstream": "localhost:1056"}]:
             ok, log = grant_preflight(extra)
             self.assertFalse(ok, extra)
             self.assertIn("socks_grant_groups must have at most 8 entries", " ".join(log.split()))

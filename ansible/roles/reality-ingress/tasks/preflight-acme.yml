@@ -47,6 +47,17 @@
       {{ reality_acme_dns_env | dict2items | rejectattr('value', 'in', ['', none]) | map(attribute='key') | list }}
   when: reality_acme_challenge == 'dns-01'
 
+# The plugin prints a token that it does not accept, so a wrong one must stop here. The same formats as the plugin.
+- name: Check the ACME DNS-01 token of Cloudflare
+  ansible.builtin.assert:
+    that:
+      - reality_acme_dns_env.CLOUDFLARE_API_TOKEN is regex('^([A-Za-z0-9_-]{35,50}|cf(ut|at)_[A-Za-z0-9_-]{32,256})\\Z')
+    fail_msg: >-
+      reality-ingress: CLOUDFLARE_API_TOKEN in reality_acme_dns_env does not have the format of a Cloudflare API token
+      (35-50 characters of [A-Za-z0-9_-], or cfut_ / cfat_ and 32-256 of them). The value is not shown.
+    quiet: true
+  when: reality_acme_challenge == 'dns-01' and reality_acme_dns_provider == 'cloudflare'
+
 # The official image has no DNS plugin. Another binary (a mirror) is checked after its install (tasks/config.yml).
 - name: Check the Caddy image can have DNS plugins
   ansible.builtin.assert:

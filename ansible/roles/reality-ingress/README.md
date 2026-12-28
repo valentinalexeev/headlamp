@@ -87,8 +87,10 @@ Control-host requirements:
 To update a pin:
 
 1. Get the digest of the new image: `docker buildx imagetools inspect ghcr.io/xtls/xray-core:<version>`.
-2. Get the files: `python3 files/oci-extract.py <image>@<digest> <dir> /usr/local/bin/xray`.
-3. Get the sha256 of each file: `shasum -a 256 <dir>/*`.
+2. Get the files for each architecture, in two directories:
+   `python3 files/oci-extract.py --arch amd64 <image>@<digest> <dir-amd64> /usr/local/bin/xray`, and the same with
+   `--arch arm64` and `<dir-arm64>`. For Caddy, the path is `/usr/bin/caddy`.
+3. Get the sha256 of each file: `shasum -a 256 <dir-amd64>/* <dir-arm64>/*`.
 4. Set the digest and the sha256 values together.
 
 ## Variables
@@ -301,8 +303,9 @@ Open these ports in the cloud security group. The role changes no host firewall.
 
 - TCP **443**: Reality.
 - UDP **443**: Hysteria 2, unless `hy2_enabled` is false.
-- TCP **80**: ACME HTTP-01 and renewals. It is not necessary with `reality_acme_challenge: dns-01`. The HTTPS listener of Caddy (`127.0.0.1:8443`) and the xray stats
-API are loopback only.
+- TCP **80**: ACME HTTP-01 and renewals. It is not necessary with `reality_acme_challenge: dns-01`.
+
+The HTTPS listener of Caddy (`127.0.0.1:8443`) and the xray stats API are loopback only.
 
 ## Caddy front
 
@@ -339,9 +342,9 @@ writes a TXT record at your DNS provider. The CA reads the record, and makes no 
 
 | `reality_acme_dns_provider` | Values in `reality_acme_dns_env` |
 |---|---|
-| `googleclouddns` | `GCP_PROJECT`. On a GCE VM, Caddy uses the service account of the VM. On other hosts, put the JSON key of a service account in `reality_acme_dns_credentials`. |
+| `googleclouddns` | `GCP_PROJECT`. On a GCE VM, Caddy uses the service account of the VM. On other hosts, put the JSON key of a service account in `reality_acme_dns_credentials`. The account needs `roles/dns.admin` on the one zone, and `dns.managedZones.list` on the project, because the plugin looks for the zone in a list. |
 | `route53` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`. No value is necessary on an AWS host with an instance role. |
-| `cloudflare` | `CLOUDFLARE_API_TOKEN`: a token with `Zone.DNS` edit on the one zone |
+| `cloudflare` | `CLOUDFLARE_API_TOKEN`: a token with `Zone.Zone:Read` and `Zone.DNS:Edit` on the one zone |
 | `rfc2136` (your own DNS server: BIND, PowerDNS, Knot) | `RFC2136_KEY_NAME`, `RFC2136_KEY_ALG`, `RFC2136_KEY`, `RFC2136_SERVER` (`<ip>:53`) |
 
 The compose edge uses the same provider files and the same names (`files/caddy-dns/`, `examples/compose/control`).
@@ -373,6 +376,9 @@ The compose edge uses the same provider files and the same names (`files/caddy-d
   values to Caddy. The key file is `/etc/caddy-ingress/acme-dns.json` (`root:caddy`, `0640`).
 - When you go back to `http-01`, the role removes the two files.
 - A change of the challenge does not replace a valid certificate. Caddy uses the new challenge at the next renewal.
+  Thus a role run that passes does not show that DNS-01 works. Look at the journal at the time of the renewal.
+- If the check of the `Caddyfile` fails, correct the cause and run the role again. Then run
+  `systemctl restart caddy-ingress`: the second run does not see a change, and does not restart Caddy.
 - `make test-edge-ddns-e2e` gets a certificate with `rfc2136` from a test CA. The other providers have only a
   configuration check, because they need a cloud account.
 

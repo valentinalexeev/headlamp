@@ -16,7 +16,7 @@ from test_xhttp import CADDY_VARS, render_caddy
 PROVIDERS = {
     "googleclouddns": {"GCP_PROJECT": "p"},
     "route53": {},
-    "cloudflare": {"CLOUDFLARE_API_TOKEN": "t"},
+    "cloudflare": {"CLOUDFLARE_API_TOKEN": "t" * 40},
     "rfc2136": {"RFC2136_KEY_NAME": "k.", "RFC2136_KEY_ALG": "hmac-sha256", "RFC2136_KEY": "YQ==",
                 "RFC2136_SERVER": "192.0.2.53:53"},
 }
@@ -111,6 +111,7 @@ class ACME(unittest.TestCase):
 
     def test_preflight_accepts(self):
         for extra in [{}] + [{**dns01(p), **self.IMAGE} for p in PROVIDERS] + [
+                {**dns01("cloudflare", reality_acme_dns_env={"CLOUDFLARE_API_TOKEN": "cfut_" + "t" * 60}), **self.IMAGE},
                 {**dns01("googleclouddns", reality_acme_dns_credentials='{"type": "x"}'), **self.IMAGE}]:
             ok, log = acme_preflight(extra)
             self.assertTrue(ok, log[-2000:])
@@ -122,6 +123,8 @@ class ACME(unittest.TestCase):
             ("must be googleclouddns", {**dns01("other"), **self.IMAGE}),
             ("needs a value for: CLOUDFLARE_API_TOKEN",
              {**dns01("cloudflare", reality_acme_dns_env={"CLOUDFLARE_API_TOKEN": ""}), **self.IMAGE}),
+            ("format of a Cloudflare API token",
+             {**dns01("cloudflare", reality_acme_dns_env={"CLOUDFLARE_API_TOKEN": secret}), **self.IMAGE}),
             ("RFC2136_KEY_NAME", {**dns01("rfc2136", reality_acme_dns_env={"RFC2136_KEY": secret}), **self.IMAGE}),
             ("one-line", {**dns01("route53", reality_acme_dns_env={"A": secret + "\nB=1"}), **self.IMAGE}),
             ("only for googleclouddns", {**dns01("route53", reality_acme_dns_credentials=secret), **self.IMAGE}),

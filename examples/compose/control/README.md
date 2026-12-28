@@ -175,7 +175,7 @@ To use DNS-01 wildcards, set these values in `.env` for the DNS provider of `FUN
 | DNS provider | `EDGE_DNS_PLUGINS` | `FUNNEL_DNS` | Credentials in `edge.env` |
 |---|---|---|---|
 | Route 53 | `github.com/caddy-dns/route53@v1.6.0` | `route53` | none on the AWS host (the instance role); else `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
-| Cloudflare | `github.com/caddy-dns/cloudflare@v0.2.1` | `cloudflare` | `CLOUDFLARE_API_TOKEN` |
+| Cloudflare | `github.com/caddy-dns/cloudflare@v0.2.4` | `cloudflare` | `CLOUDFLARE_API_TOKEN` (`Zone.Zone:Read` and `Zone.DNS:Edit` on the one zone) |
 | Google Cloud DNS | `github.com/caddy-dns/googleclouddns@v1.1.0` | `googleclouddns` | `GCP_PROJECT`; on a GCE VM nothing else (its service account); else `GOOGLE_APPLICATION_CREDENTIALS` and a key file in `caddy/secrets/` |
 | Your own DNS server (BIND, PowerDNS, Knot) | `github.com/caddy-dns/rfc2136@v1.0.0` | `rfc2136` | `RFC2136_KEY_NAME`, `RFC2136_KEY_ALG`, `RFC2136_KEY`, `RFC2136_SERVER` |
 

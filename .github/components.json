@@ -80,7 +80,7 @@
     "context": "examples/compose/control/caddy",
     "dockerfile": "Dockerfile",
     "paths": ["examples/compose/control/caddy/Dockerfile"],
-    "args": {"DNS_PLUGINS": "github.com/caddy-dns/googleclouddns@v1.1.0 github.com/caddy-dns/route53@v1.6.0 github.com/caddy-dns/cloudflare@v0.2.1 github.com/caddy-dns/rfc2136@v1.0.0"},
+    "args": {"DNS_PLUGINS": "github.com/caddy-dns/googleclouddns@v1.1.0 github.com/caddy-dns/route53@v1.6.0 github.com/caddy-dns/cloudflare@v0.2.4 github.com/caddy-dns/rfc2136@v1.0.0"},
     "platforms": "linux/amd64,linux/arm64",
     "test": "./scripts/check-caddy-dns.sh"
   }

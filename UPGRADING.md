@@ -9,6 +9,13 @@ To upgrade more than one release, do the sections in order, from the oldest to t
 Each release has a section here before its tag (see [VERSIONING.md](VERSIONING.md)). A release with no site action
 says "No action required".
 
+## 0.24.0
+
+### A bridge can get its certificate with ACME DNS-01 (#568)
+
+No action is required. On the compose edge with Cloudflare DNS-01, a token that starts with `cfut_` or `cfat_` needs
+`github.com/caddy-dns/cloudflare@v0.2.4` in `EDGE_DNS_PLUGINS`; then run `docker compose build edge`.
+
 ## 0.23.2
 
 ### The default tailguard image has the peer agent (#566)

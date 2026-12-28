@@ -2,6 +2,17 @@
 
 Notable changes, per [Keep a Changelog](https://keepachangelog.com). Versions follow [VERSIONING.md](VERSIONING.md).
 
+## 0.24.1 - 2026-12-28
+
+### Changed
+
+- reality-ingress, ci (#569): **The reality-ingress manual has the pins of the caddy-dns image.** "ACME DNS-01" in the `reality-ingress` README gives the digest and the two `sha256` values of `caddy-dns` 0.24.0.
+
+### Fixed
+
+- reality-ingress (#569): **reality-ingress with dns-01 works on a host without D-Bus.** With `reality_acme_challenge: dns-01`, the role stopped at the check of the `Caddyfile` on a minimal Debian or Ubuntu
+  ("Failed to connect to system scope bus"). The check does not need the D-Bus daemon now.
+
 ## 0.24.0 - 2026-12-28
 
 ### Added

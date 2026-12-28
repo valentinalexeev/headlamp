@@ -238,6 +238,35 @@ reality_dns01() {
   return "$rc"
 }
 
+# reality-ingress with tailnet grant groups (#576): the running xray (its unit, its user, the kernel backstop) reaches the
+# SOCKS port of each group, and no other loopback port. A stub stands for the tailscaled of each group.
+reality_grants() {
+  local r=reality-ingress rc=0 id port probe=/root/grants_probe.py
+  bad() { echo "$r grants: $1"; [ -z "${2:-}" ] || tail -n 25 "$T/$r-$2.log"; rc=1; }
+  docker cp -q "$root/ansible/roles/reality-ingress/tests/grants_probe.py" "$host:$probe" || { bad "no probe"; return 1; }
+  printf 'socks_grant_groups: [{id: g-0a1b2c3d}, {id: g-4e5f6a7b}]\n' > "$T/grants.yml"
+  ANSIBLE_OS_VARS="$T/grants.yml" play "$r" grants || { bad "the apply failed" grants; return 1; }
+
+  # 1058 is the port after the last group: the backstop must still drop it.
+  docker exec "$host" systemd-run --quiet --unit=grants-probe python3 "$probe" serve 1056 1057 1058 || bad "the stub does not start"
+  docker exec "$host" cp -p /etc/xray/config.json /root/config.json.saved
+  docker exec "$host" python3 "$probe" configure /etc/xray/config.base.json /etc/xray/config.json || bad "no test config"
+  docker exec "$host" systemctl restart xray || bad "xray does not start"
+  for id in g-0a1b2c3d:1056 g-4e5f6a7b:1057; do
+    port="${id#*:}"
+    docker exec "$host" python3 "$probe" ask "$((port + 10000))" "socks-$port 100.64.0.99:80" || bad "no answer through via-tailnet-${id%:*}"
+  done
+  docker exec "$host" python3 "$probe" ask 11058 "socks-1058 100.64.0.99:80" 2>/dev/null && bad "xray reaches a loopback port of no group"
+
+  docker exec "$host" systemctl stop grants-probe
+  docker exec "$host" cp -p /root/config.json.saved /etc/xray/config.json
+  play "$r" no-grants || bad "the return to no groups failed" no-grants
+  docker exec "$host" nft list chain inet ingress_guard xray_out | grep -q 1056 && bad "the port of a removed group is still open"
+  docker exec "$host" systemctl restart xray || bad "xray does not start after the return"
+  [ "$rc" != 0 ] || echo "$r grants: ok"
+  return "$rc"
+}
+
 # A role passes "apply" when the play passes, and a second run changes nothing that is not expected to change.
 fails=0
 for r in "${roles[@]}"; do
@@ -255,7 +284,8 @@ for r in "${roles[@]}"; do
       tailscale-userspace-socks) docker exec "$host" systemctl is-active --quiet tailscaled-socks || a=fail ;;
       reality-ingress)
         for u in xray caddy-ingress ingress-guard; do docker exec "$host" systemctl is-active --quiet "$u" || a=fail; done
-        [ "$a" = fail ] || reality_dns01 || a=fail ;;
+        [ "$a" = fail ] || reality_dns01 || a=fail
+        [ "$a" = fail ] || reality_grants || a=fail ;;
       ingress-agent) docker exec "$host" systemctl is-active --quiet ingress-agent || a=fail ;;
       task-runner) docker exec "$host" systemctl is-active --quiet task-runner || a=fail ;;
       route-provisioner) docker exec "$host" sh -c 'command -v bgpq4 && command -v dig' >/dev/null || a=fail ;;

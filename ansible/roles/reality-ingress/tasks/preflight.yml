@@ -91,6 +91,26 @@
     # A plain variable is not a Jinja string literal, so one backslash here.
     reality_image_pattern: '^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+@sha256:[0-9a-f]{64}\Z'
 
+# The backstop opens one loopback port for each grant group, so a port of another listener must not be in that range.
+- name: Check the ports of the tailnet grant groups
+  ansible.builtin.assert:
+    that:
+      - socks_grant_groups | length <= 8
+      - socks_grant_port_base | string is regex('^[0-9]{1,5}\\Z')
+      - 1 <= (socks_grant_port_base | int) <= 65527
+      - ingress_grant_ports | intersect(ingress_other_ports) | length == 0
+    fail_msg: >-
+      reality-ingress: socks_grant_groups must have at most 8 entries, and socks_grant_port_base must be 1-65527. The
+      ports of the groups {{ ingress_grant_ports }} must not include a port of socks_listen, xray_api_listen,
+      xhttp_listen or reality_dest {{ ingress_other_ports }}.
+    quiet: true
+  vars:
+    ingress_grant_ports: "{{ range(socks_grant_port_base | int, socks_grant_port_base | int + socks_grant_groups | length) | list }}"
+    ingress_other_ports: >-
+      {{ [socks_listen, xray_api_listen, xhttp_listen, reality_dest]
+         | map('regex_replace', '^.*:([0-9]+)$', '\1') | map('int') | list }}
+  when: socks_grant_groups | length > 0
+
 - name: Check the nftables backstop inputs
   ansible.builtin.assert:
     that:

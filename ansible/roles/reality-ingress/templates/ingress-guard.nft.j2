@@ -2,8 +2,8 @@
 # {{ ansible_managed }}
 #
 # Kernel backstop for the xray ingress (see README "Kernel backstop"). Packets
-# sent by uid {{ xray_user }} may reach on loopback only the SOCKS port and the
-# Caddy front (plus port 53 of ingress_guard_resolvers); everything to loopback,
+# sent by uid {{ xray_user }} may reach on loopback only the SOCKS ports (socks_listen
+# and one per entry of socks_grant_groups) and the Caddy front (plus port 53 of ingress_guard_resolvers); everything to loopback,
 # RFC1918, CGNAT/tailnet (100.64.0.0/10), link-local and IPv6 ULA/link-local is
 # dropped, even when a hostname resolved to such an address (DNS rebinding).
 # So is every address of this host itself (fib daddr type local).
@@ -14,7 +14,10 @@
 {% set socks_port = socks_listen | regex_replace('^.*:([0-9]+)$', '\\1') | int %}
 {% set dest_host = reality_dest | regex_replace('^(.*):[0-9]+$', '\\1') %}
 {% set dest_port = reality_dest | regex_replace('^.*:([0-9]+)$', '\\1') | int %}
+{# The same ports as the via-tailnet-<id> outbounds of config.base.json.j2; those are always on 127.0.0.1. #}
+{% set grant_ports = range(socks_grant_port_base | int, socks_grant_port_base | int + socks_grant_groups | length) | list %}
 {% set v4_ports = ([socks_port] if socks_host == '127.0.0.1' else [])
+                + grant_ports
                 + ([dest_port] if dest_host in ['127.0.0.1', 'localhost'] else []) %}
 {% set v6_ports = ([socks_port] if socks_host == '::1' else [])
                 + ([dest_port] if dest_host == 'localhost' else []) %}

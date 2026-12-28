@@ -250,9 +250,11 @@ before the agent has ever run.
 
 ## Tailnet access (`via-tailnet`)
 
-The base config has the outbound `via-tailnet`, a second name for the SOCKS port of `socks_listen` (#132). The agent uses it only for credentials with a tailnet grant, and only for tailnet addresses. node-control gives the grant per bridge (`"tailnet_access": "all"`). The headscale ACL for the tag of `socks_authkey` decides which hosts answer. The kernel backstop does not change, because xray dials only the loopback SOCKS port.
+The base config has the outbound `via-tailnet`, a second name for the SOCKS port of `socks_listen` (#132). The agent uses it only for credentials with a tailnet grant, and only for tailnet addresses. node-control gives the grant per bridge (`"tailnet_access": "all"`). The headscale ACL for the tag of `socks_authkey` decides which hosts answer. The kernel backstop does not change, because xray dials only the loopback SOCKS port of `socks_listen`.
 
 For tailnet grants (#139), set `socks_grant_groups` to the same list as in the `tailscale-userspace-socks` role. The base config then has one outbound `via-tailnet-<group id>` for each entry. The first entry uses `127.0.0.1:<socks_grant_port_base>` (default `1056`), the next entry uses the next port. Only `id` of each entry is read here.
+
+The kernel backstop accepts the ports of the groups (#576). The ports of the groups must not include a port of `socks_listen`, `xray_api_listen`, `xhttp_listen` or `reality_dest`. The preflight checks this.
 
 ## Kernel backstop (nftables)
 
@@ -269,6 +271,7 @@ For packets sent by uid `xray` (`meta skuid`), the table does this:
    packets are not affected. Only replies of xray are affected, and those are established.
 2. It accepts TCP on `127.0.0.1` (or `::1`) to two ports. They are the SOCKS port of `socks_listen`
    and the port of `reality_dest` (the Caddy front). This applies as far as those are loopback.
+   It also accepts TCP on `127.0.0.1` to one port for each entry of `socks_grant_groups`.
 3. It accepts port 53 (UDP/TCP) to `ingress_guard_resolvers` (the systemd-resolved stub).
 4. It drops all other traffic to these ranges: `0.0.0.0/8`, `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`,
    `192.168.0.0/16`, `100.64.0.0/10`, `169.254.0.0/16`, `::1`, `fc00::/7` and `fe80::/10`.
